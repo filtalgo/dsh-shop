@@ -1,0 +1,70 @@
+{
+  "name": "@filtmall/dsh-shop",
+  "version": "1.3.2",
+  "description": "Filtmall shopping inside DSH: one persistent right-sidebar page with internal product, cart, address, checkout, order and service views, plus conversation cards.",
+  "license": "Apache-2.0",
+  "author": "筛选算法（北京）科技有限公司 (Filtering Algorithm (Beijing) Technology Co., Ltd.)",
+  "homepage": "https://www.filtalgo.com/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Filtmall/dsh-shop.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Filtmall/dsh-shop/issues",
+    "email": "support@filtalgo.com"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.png",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "src",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs/DETAIL.md",
+    "docs/DETAIL.en.md",
+    "icon.png",
+    "NOTICE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "filtmall",
+    "filtalgo",
+    "shopping",
+    "ecommerce"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs",
+    "test": "node --test",
+    "probe": "node scripts/live-probe.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

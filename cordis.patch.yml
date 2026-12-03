@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-shop
+      name: '@filtmall/dsh-shop'

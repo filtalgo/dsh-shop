@@ -7,19 +7,61 @@ import { cleanText, collectProducts } from './normalize.js'
 import { inferReferencedProducts, mergeCatalog } from './product-catalog.js'
 
 const AUTHORIZATION_PROVIDER = 'filtmall'
+const OAUTH_CHALLENGE_KIND = 'oauth_challenge'
+const OAUTH_PROVIDER_PATTERN = /^[a-z0-9][a-z0-9_.-]{0,127}$/
 const TERMINAL_STATUSES = new Set(['completed', 'cancelled', 'waiting', 'failed'])
 
-function findAuthorizationDocument(documents) {
+/** V3 session-OAuth challenge: Control already resolved the device paths for this session. */
+function validOAuthChallenge(value) {
+  if (!value || typeof value !== 'object') return false
+  if (typeof value.provider_id !== 'string' || !OAUTH_PROVIDER_PATTERN.test(value.provider_id)) return false
+  if (typeof value.device_path !== 'string' || typeof value.poll_path !== 'string') return false
+  if (value.revoke_path !== undefined && typeof value.revoke_path !== 'string') return false
+  return Array.isArray(value.scopes) && value.scopes.every((scope) => typeof scope === 'string' && scope)
+}
+
+/** The exact device/poll/revoke paths a V3 challenge must carry for this Control session. */
+function oauthPathsOf(value, sessionId) {
+  const base = `/api/v2/sessions/${encodeURIComponent(sessionId)}/oauth/${value.provider_id}`
+  return {
+    device: `${base}/device`,
+    poll: `${base}/device/poll`,
+    revoke: base,
+  }
+}
+
+function challengePathsMatch(challenge, sessionId) {
+  const expected = oauthPathsOf(challenge, sessionId)
+  if (challenge.device_path !== expected.device || challenge.poll_path !== expected.poll) return false
+  return challenge.revoke_path === undefined || challenge.revoke_path === expected.revoke
+}
+
+/**
+ * The newest authorization challenge of this turn, whichever platform generation published it.
+ *
+ * V2 publishes `filtalgo.shopping.authorization` / `filtalgo.commerce.authorization` and the
+ * client issues the delegation device code itself. V3 publishes `oauth_challenge` with the
+ * session-scoped device paths already resolved, and Control's OAuth vault owns the grant.
+ */
+function findAuthorizationChallenge(documents) {
+  let best = null
   for (const document of documents || []) {
     if (!document || document.deleted) continue
     const kind = cleanText(document.kind)
+    const revision = Number.isInteger(document.revision) ? document.revision : 0
+    if (kind === OAUTH_CHALLENGE_KIND) {
+      if (!validOAuthChallenge(document.value)) continue
+      if (!best || revision >= best.revision) best = { mode: 'v3', document, revision }
+      continue
+    }
     if (!kind.startsWith('filtalgo.shopping.authorization') && !kind.startsWith('filtalgo.commerce.authorization')) {
       continue
     }
     const value = document.value || {}
-    if (value.provider === AUTHORIZATION_PROVIDER) return document
+    if (value.provider !== AUTHORIZATION_PROVIDER) continue
+    if (!best || revision >= best.revision) best = { mode: 'v2', document, revision }
   }
-  return null
+  return best
 }
 
 /**
@@ -154,6 +196,9 @@ export function createControlClient({
   agentId,
   credentialStore,
   stateStore,
+  // V3 grants are per guest principal, not per Control session, so they live in their own
+  // shared record; without it the account page would forget the grant in a new conversation.
+  grantStore = null,
   fetchImpl = globalThis.fetch,
   now = () => Date.now(),
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -165,7 +210,94 @@ export function createControlClient({
   const identity = createIdentity({ transport, store: credentialStore, origin, agentId, now })
   const sessions = createSessionManager({ transport, identity, store: stateStore, agentId, now })
 
-  async function startAuthorization(conversationKey, document) {
+  async function readGrant() {
+    if (!grantStore) return null
+    const record = await grantStore.read()
+    if (!record || record.origin !== origin || record.agentId !== agentId) return null
+    const grant = record.grant
+    if (!grant || typeof grant !== 'object' || typeof grant.providerId !== 'string') return null
+    return grant
+  }
+
+  async function writeGrant(grant) {
+    if (!grantStore) return
+    await grantStore.write({
+      origin,
+      agentId,
+      grant: { ...grant, at: now() },
+    })
+  }
+
+  async function clearGrant() {
+    if (!grantStore) return
+    await grantStore.clear()
+  }
+
+  /** Record the challenge and hand the shopper a browser URL; V2 and V3 differ from there. */
+  async function startAuthorization(conversationKey, challenge) {
+    if (!challenge || !challenge.document) throw new ControlError('INVALID_AUTHORIZATION', '授权挑战无效')
+    if (challenge.mode === 'v3') return startOAuthAuthorization(conversationKey, challenge.document)
+    return startDelegationAuthorization(conversationKey, challenge.document)
+  }
+
+  /**
+   * V3: the challenge document already carries session-scoped device paths. Control asks the
+   * mall authorization server for the device code, and the grant lands in its OAuth vault.
+   */
+  async function startOAuthAuthorization(conversationKey, document) {
+    const value = document.value || {}
+    const snapshot = await sessions.readState()
+    const conversation = snapshot.conversations[conversationKey]
+    if (!conversation || typeof conversation.sessionId !== 'string' || !conversation.sessionId) {
+      throw new ControlError('BAD_CONFIG', '缺少 Control 会话')
+    }
+    if (!challengePathsMatch(value, conversation.sessionId)) {
+      throw new ControlError('INVALID_AUTHORIZATION', '筛电返回的授权路径与会话不一致')
+    }
+    const identifier = typeof document.document_id === 'string' && document.document_id
+      ? document.document_id
+      : `${value.provider_id}:${value.tool_name || 'oauth'}`
+    const existing = conversation.authorization
+    if (existing && existing.mode === 'v3' && existing.expiresAt > now() && existing.id === identifier) {
+      return { required: true, url: existing.url, expiresAt: existing.expiresAt }
+    }
+    // A challenge proves the previously recorded grant is no longer usable (token expired or
+    // revoked server-side); do not keep presenting it as authorized.
+    await clearGrant()
+
+    const token = await identity.token()
+    const scopes = value.scopes.filter((scope) => typeof scope === 'string' && scope)
+    const payload = await transport.post(value.device_path, { token, body: { scopes } })
+    const url = sanitizeAuthorizationUrl(payload && payload.verification_uri_complete)
+    const exchange = payload && payload.exchange
+    const expiresAt = payload && payload.expires_at
+    if (!url || typeof exchange !== 'string' || !exchange || typeof expiresAt !== 'number') {
+      throw new ControlError('INVALID_AUTHORIZATION', '筛电没有返回可用的授权链接')
+    }
+    let interval = payload && payload.interval
+    if (!Number.isInteger(interval) || interval < 1 || interval > 300) interval = 5
+
+    await sessions.updateConversation(conversationKey, (current) => {
+      current.authorization = {
+        mode: 'v3',
+        id: identifier,
+        providerId: value.provider_id,
+        devicePath: value.device_path,
+        pollPath: value.poll_path,
+        revokePath: typeof value.revoke_path === 'string' ? value.revoke_path : null,
+        scopes,
+        exchange,
+        expiresAt,
+        url,
+        interval,
+        sessionId: conversation.sessionId,
+      }
+    })
+    return { required: true, url, expiresAt }
+  }
+
+  /** V2: the client issues the delegation device code from the authorization document. */
+  async function startDelegationAuthorization(conversationKey, document) {
     const value = (document && document.value) || {}
     const identifier = value.id
     const state = value.state
@@ -194,7 +326,7 @@ export function createControlClient({
     if (!Number.isInteger(interval) || interval < 1 || interval > 300) interval = 5
 
     await sessions.updateConversation(conversationKey, (conversation) => {
-      conversation.authorization = { id: identifier, state, exchange, expiresAt, url, interval }
+      conversation.authorization = { mode: 'v2', id: identifier, state, exchange, expiresAt, url, interval }
     })
     return { required: true, url, expiresAt }
   }
@@ -227,8 +359,8 @@ export function createControlClient({
 
     let authorization = null
     if (status === 'waiting') {
-      const document = findAuthorizationDocument(documents)
-      if (document) authorization = await startAuthorization(conversationKey, document)
+      const challenge = findAuthorizationChallenge(documents)
+      if (challenge) authorization = await startAuthorization(conversationKey, challenge)
     }
 
     await sessions.markRequest(conversationKey, requestId, {
@@ -345,8 +477,15 @@ export function createControlClient({
     })
   }
 
-  /** Finishes a device authorization started by a `waiting` request. */
-  async function completeAuthorization(conversationKey) {
+  /** Finishes the authorization started by a `waiting` request, on either platform generation. */
+  async function completeAuthorization(conversationKey, options = {}) {
+    const snapshot = await sessions.readState()
+    const conversation = snapshot.conversations[conversationKey] || null
+    const pending = conversation && conversation.authorization
+    if (!pending) return { status: 'none' }
+    if (pending.mode === 'v3') {
+      return withAuthRetry(() => finishOAuthAuthorization(conversationKey, pending, options))
+    }
     return withAuthRetry(() => finishAuthorization(conversationKey))
   }
 
@@ -360,10 +499,31 @@ export function createControlClient({
     return delegation
   }
 
-  /** Read back the conversation's live delegation after a successful grant. */
-  async function currentDelegation(conversationKey) {
+  /** After a grant, replay the request that was interrupted by it. */
+  async function continuePending(conversationKey) {
     const state = await sessions.readState()
-    return liveDelegation(state.conversations[conversationKey], now())
+    const conversation = state.conversations[conversationKey] || null
+    const pendingText = conversation && typeof conversation.pendingText === 'string' ? conversation.pendingText : ''
+    const kind = conversation ? conversation.pendingTextKind : ''
+    // A service-authorization probe is a read-only internal request; its answer must not be
+    // rendered as a shopping reply.
+    const base = { status: 'authorized', delegation: liveDelegation(conversation, now()), serviceAuth: kind === 'service-auth' }
+    if (!pendingText.trim()) return { ...base, resumed: false }
+    // Only a read-only discovery probe may be replayed. Older versions could queue a
+    // transaction request here; replaying it now would bypass the CLI-first routing.
+    if (kind && !REPLAYABLE_KINDS.has(kind)) return { ...base, resumed: false }
+    // Same shape as the official client: after the grant, send the request again in the
+    // same session. Refreshing here or replacing the guest would break the grant binding.
+    try {
+      const result = await send(conversationKey, pendingText)
+      return { ...base, resumed: true, result }
+    } catch (error) {
+      return {
+        ...base,
+        resumed: false,
+        resumeError: error instanceof Error ? error.message : String(error),
+      }
+    }
   }
 
   async function finishAuthorization(conversationKey) {
@@ -397,31 +557,6 @@ export function createControlClient({
       return match ? recordDelegation(conversationKey, match, fallbackId) : null
     }
 
-    /** After a grant, replay the request that was interrupted by it. */
-    async function continuePending() {
-      const delegation = await currentDelegation(conversationKey)
-      const kind = conversation.pendingTextKind
-      // A service-authorization probe is a read-only internal request; its answer must not be
-      // rendered as a shopping reply.
-      const base = { status: 'authorized', delegation, serviceAuth: kind === 'service-auth' }
-      if (!pendingText.trim()) return { ...base, resumed: false }
-      // Only a read-only discovery probe may be replayed. Older versions could queue a
-      // transaction request here; replaying it now would bypass the CLI-first routing.
-      if (kind && !REPLAYABLE_KINDS.has(kind)) return { ...base, resumed: false }
-      // Same shape as the official client: after the grant, send the request again in the
-      // same session. Refreshing here or replacing the guest would break the grant binding.
-      try {
-        const result = await send(conversationKey, pendingText)
-        return { ...base, resumed: true, result }
-      } catch (error) {
-        return {
-          ...base,
-          resumed: false,
-          resumeError: error instanceof Error ? error.message : String(error),
-        }
-      }
-    }
-
     let poll = null
     try {
       poll = await transport.post(`${path}/device/poll`, {
@@ -434,7 +569,7 @@ export function createControlClient({
       if (status && status.status === 'completed' && status.delegation_id) {
         await verifiedDelegation(token, status.delegation_id)
         await clear()
-        return continuePending()
+        return continuePending(conversationKey)
       }
       if (status && ['expired', 'denied', 'revoked', 'cancelled'].includes(status.status)) {
         await clear()
@@ -480,7 +615,7 @@ export function createControlClient({
       }
       if (authorized) {
         await clear()
-        return continuePending()
+        return continuePending(conversationKey)
       }
       return {
         status: 'pending',
@@ -495,6 +630,126 @@ export function createControlClient({
     return { status: 'failed' }
   }
 
+  /** One V3 device poll; the body is the opaque exchange Control minted, not the credential. */
+  async function pollOAuthOnce(pending) {
+    const token = await identity.token()
+    return transport.post(pending.pollPath, { token, body: { exchange: pending.exchange } })
+  }
+
+  async function updateOAuthPending(conversationKey, identifier, patch) {
+    let next = null
+    await sessions.updateConversation(conversationKey, (conversation) => {
+      const current = conversation.authorization
+      if (!current || current.id !== identifier) return
+      Object.assign(current, patch, { updatedAt: now() })
+      next = { ...current }
+    })
+    if (!next) throw new ControlError('PENDING_LOST', '授权状态已变化，请重新发起')
+    return next
+  }
+
+  async function clearOAuthPending(conversationKey, pending) {
+    await sessions.updateConversation(conversationKey, (conversation) => {
+      const current = conversation.authorization
+      if (current && current.id === pending.id) delete conversation.authorization
+    })
+  }
+
+  /**
+   * V3: poll the session OAuth device endpoint until the vault reports `active`.
+   *
+   * A 403/404/409 while polling is not proof that the shopper denied the grant (the vault may
+   * not have written the token yet), so the challenge stays recorded until its expiry; only an
+   * explicit `expired`/`denied` clears it. `active` is the only success signal.
+   */
+  async function finishOAuthAuthorization(conversationKey, pending, options = {}) {
+    const deadline = now() + (options.timeoutMs ?? 15_000)
+    let current = pending
+    for (;;) {
+      if (current.expiresAt <= now()) {
+        const final = await pollOAuthOnce(current).catch(() => null)
+        if (final && final.status === 'active') return completeOAuthGrant(conversationKey, current)
+        await clearOAuthPending(conversationKey, current)
+        return { status: 'expired' }
+      }
+      const wait = Number.isFinite(current.nextPollAt) ? current.nextPollAt - now() : 0
+      if (wait > 0) {
+        if (now() + wait >= deadline) {
+          return { status: 'pending', url: current.url, expiresAt: current.expiresAt }
+        }
+        await sleep(wait)
+      }
+
+      let poll = null
+      try {
+        poll = await pollOAuthOnce(current)
+      } catch (error) {
+        if (error instanceof ControlError && [403, 404, 409].includes(error.status)) {
+          const interval = Number.isInteger(current.interval) && current.interval >= 1 ? current.interval : 5
+          await updateOAuthPending(conversationKey, current.id, {
+            pollAttempted: true,
+            lastPollStatus: error.code,
+            nextPollAt: now() + interval * 1000,
+          })
+          return {
+            status: 'pending',
+            url: current.url,
+            expiresAt: current.expiresAt,
+            noteFromServer: error.code,
+          }
+        }
+        throw error
+      }
+      if (!poll || typeof poll !== 'object') {
+        throw new ControlError('INVALID_RESPONSE', '授权状态响应无效')
+      }
+      if (poll.status === 'active') return completeOAuthGrant(conversationKey, current)
+
+      if (poll.status === 'authorization_pending' || poll.status === 'slow_down') {
+        let interval = poll.interval
+        if (!Number.isInteger(interval) || interval < 1 || interval > 300) {
+          interval = Number.isInteger(current.interval) && current.interval >= 1 ? current.interval : 5
+        }
+        if (poll.status === 'slow_down' && Number.isInteger(current.interval) && current.interval >= 1) {
+          interval = Math.min(Math.max(interval, current.interval + 5), 300)
+        }
+        current = await updateOAuthPending(conversationKey, current.id, {
+          interval,
+          pollAttempted: true,
+          nextPollAt: now() + interval * 1000,
+        })
+        continue
+      }
+      if (poll.status === 'expired' || poll.status === 'denied') {
+        await clearOAuthPending(conversationKey, current)
+        return { status: poll.status === 'expired' ? 'expired' : 'failed' }
+      }
+      throw new ControlError('INVALID_RESPONSE', '授权状态无法确认')
+    }
+  }
+
+  /** Persist a V3 grant (guest-principal scoped) and replay the interrupted request. */
+  async function completeOAuthGrant(conversationKey, pending) {
+    await clearOAuthPending(conversationKey, pending)
+    const delegation = {
+      id: pending.providerId,
+      scopes: Array.isArray(pending.scopes) ? pending.scopes : [],
+      expiresAt: 0,
+      at: now(),
+    }
+    await sessions.updateConversation(conversationKey, (conversation) => {
+      conversation.delegation = delegation
+    })
+    await writeGrant({
+      providerId: pending.providerId,
+      scopes: delegation.scopes,
+      revokePath: pending.revokePath || null,
+      sessionId: pending.sessionId || '',
+    })
+    const outcome = await continuePending(conversationKey)
+    return { status: 'authorized', delegation, ...outcome }
+  }
+
   /** Read the conversation's hosted-agent authorization state without touching the network. */
   async function serviceAuthorizationState(conversationKey) {
     const state = await sessions.readState()
@@ -507,10 +762,23 @@ export function createControlClient({
     const blocking = requests.some((request) => request
       && typeof request.status === 'string'
       && !['completed', 'failed', 'cancelled'].includes(request.status))
+    // A V3 grant belongs to the guest principal, not the Control session, so one authorization
+    // is visible from every conversation this plugin owns.
+    const grant = await readGrant()
+    const delegation = liveDelegation(conversation, now())
+      || (grant
+        ? {
+            id: grant.providerId,
+            scopes: Array.isArray(grant.scopes) ? grant.scopes : [],
+            expiresAt: 0,
+            at: Number.isFinite(grant.at) ? grant.at : 0,
+          }
+        : null)
     return {
       pending: live ? { url: pending.url, expiresAt: pending.expiresAt } : null,
       stalePending: Boolean(pending && !live),
-      delegation: liveDelegation(conversation, now()),
+      delegation,
+      grant,
       blocking,
     }
   }
@@ -656,10 +924,31 @@ export function createControlClient({
 
   /** Revoke the delegation this conversation obtained, then clear the local record. */
   async function revokeServiceAuthorization(conversationKey) {
+    const grant = await readGrant()
     const snapshot = await sessions.readState()
     const conversation = snapshot.conversations[conversationKey] || null
-    if (!liveDelegation(conversation, now()) && conversation && conversation.authorization) {
+    if (!grant && !liveDelegation(conversation, now()) && conversation && conversation.authorization) {
       return abandonServiceAuthorization(conversationKey)
+    }
+    if (grant) {
+      return withAuthRetry(async () => {
+        const path = grant.revokePath
+          || `/api/v2/sessions/${encodeURIComponent(grant.sessionId || '')}/oauth/${encodeURIComponent(grant.providerId)}`
+        if (grant.sessionId) {
+          await transport.delete(path, { token: await identity.token() }).catch((error) => {
+            // The vault row is keyed by guest principal; a missing row already means revoked.
+            if (error instanceof ControlError && error.status === 404) return null
+            throw error
+          })
+        }
+        await clearGrant()
+        await sessions.updateConversation(conversationKey, (value) => {
+          delete value.delegation
+          delete value.authorization
+          delete value.pendingText
+        })
+        return { status: 'revoked', id: grant.providerId }
+      })
     }
     return withAuthRetry(async () => {
       const state = await sessions.readState()
@@ -678,6 +967,7 @@ export function createControlClient({
   }
 
   async function reset() {
+    await clearGrant()
     await identity.reset()
     await sessions.dropAll()
   }
@@ -694,9 +984,10 @@ export function createControlClient({
       const conversationState = await sessions.readState()
       const conversation = conversationState.conversations[conversationKey] || null
       const authorization = conversation && conversation.authorization ? conversation.authorization : null
+      const grant = await readGrant()
       const [delegations, requestStatus, record] = await Promise.all([
         transport.get('/api/v2/delegations', { token }).catch((error) => ({ error: error.message })),
-        authorization
+        authorization && authorization.mode !== 'v3'
           ? transport
               .get(`/api/v2/delegations/authorization-requests/${encodeURIComponent(authorization.id)}`, { token })
               .catch((error) => ({ error: error.message, status: error.status }))
@@ -707,8 +998,11 @@ export function createControlClient({
         delegations,
         sessionId: conversation ? conversation.sessionId : null,
         pendingText: conversation ? conversation.pendingText || null : null,
-        authorization: authorization ? { id: authorization.id, expiresAt: authorization.expiresAt } : null,
+        authorization: authorization
+          ? { id: authorization.id, mode: authorization.mode || 'v2', expiresAt: authorization.expiresAt }
+          : null,
         delegation: liveDelegation(conversation, now()),
+        grant,
         authorizationRequest: requestStatus,
         lastPoll: conversation ? conversation.lastPoll || null : null,
         credential: record

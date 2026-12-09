@@ -30,8 +30,10 @@ import { createShopTools } from './src/tools.js'
 
 export const inject = ['tools', 'sessionProjections', 'credentials']
 
-const CONTROL_URL = process.env.DSH_SHOP_CONTROL_URL || 'https://control.filtalgo.com'
-const AGENT_ID = process.env.DSH_SHOP_AGENT_ID || 'production-shopping-commerce'
+// V3 platform default. The legacy V2 Control entry still works through the environment
+// overrides (its delegation authorization is kept as a compatibility branch).
+const CONTROL_URL = process.env.DSH_SHOP_CONTROL_URL || 'https://platform.filtalgo.com'
+const AGENT_ID = process.env.DSH_SHOP_AGENT_ID || 'filtmall-shopping-dsh'
 
 /** Command-path defaults; every value can be overridden by plugin config or env. */
 const COMMAND_DEFAULTS = Object.freeze({
@@ -80,6 +82,8 @@ export async function apply(ctx, config) {
     agentId: AGENT_ID,
     credentialStore: createCredentialStore(ctx),
     stateStore,
+    // V3 OAuth grants are bound to the guest principal, so they outlive one conversation.
+    grantStore: createCredentialStore(ctx, { id: 'a2a-grant' }),
   })
 
   // One CLI commerce stack shared by the model tools and the `/shop` command. Creating it

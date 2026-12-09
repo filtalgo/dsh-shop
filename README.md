@@ -1,6 +1,6 @@
 # Filtmall Shopping for DeepSeek Harness
 
-[筛电官网](https://www.filtalgo.com/) · [GitHub 仓库](https://github.com/Filtmall/dsh-shop) · [插件详情页文案](docs/DETAIL.md) · [English detail](docs/DETAIL.en.md)
+[筛电官网](https://www.filtalgo.com/) · [GitHub 仓库](https://github.com/filtalgo/dsh-shop) · [插件详情页文案](docs/DETAIL.md) · [English detail](docs/DETAIL.en.md)
 
 **在 DSH 侧栏里，用对话完成从选品到购物。**
 
@@ -8,7 +8,7 @@
 
 插件默认连接筛电**生产环境**。发现类问答匿名可用；交易类操作需要用户授权，下单与付款由用户确认。
 
-当前版本为 **1.3.2**（对应 tag `v1.3.2`）；`package.json` 与 README 的版本号保持一致。
+当前版本为 **1.4.0**（对应 tag `v1.4.0`）；`package.json` 与 README 的版本号保持一致。
 
 ## 安装
 
@@ -91,7 +91,7 @@ flowchart LR
 - 发现类问答匿名可用；购物车、地址、订单、结算、售后需要会员授权。
 - 授权在浏览器完成，插件只保存本地访问 / 刷新凭据，不保存密码，可在「我的」里随时取消。
 - 下单、取消订单、提交售后前都需要用户确认；支付只打开筛电官方收银台，插件不参与收款。
-- 交易授权与服务授权（客服入口）是两套凭据，分别管理；换对话需要重新开启服务授权。
+- 交易授权与服务授权（客服入口）是两套凭据，分别管理；服务授权由同一访客身份在 Control OAuth 授权中心保存，各对话共用，可在「我的」取消。
 - 客服授权只在「我的」发起：未开启时客服按钮会引导去「我的」，不会自动拉起授权；授权进行中也不影响对话里的商品提问。
 - 服务没有返回的数据不会补造，也不推断支付或退款成功。
 
@@ -103,6 +103,8 @@ pnpm run build   # client/*.tsx → client.js（已提交，安装时无需构�
 pnpm test        # node --test
 pnpm probe       # 用真实 Control 接口跑一遍发现链路
 ```
+
+默认目标是 V3 平台（`platform.filtalgo.com` + DSH 专用 Agent `filtmall-shopping-dsh`，与 `filtmall-shopping-skill` 配置一致但会话/日志独立）。需要连旧 V2 Control 做兼容验证时，用 `DSH_SHOP_CONTROL_URL` / `DSH_SHOP_AGENT_ID` 覆盖后重启 DSH；插件的授权客户端会按挑战文档自动选择 V3 OAuth 或 V2 委托流程。
 
 ## 目录结构
 
@@ -129,9 +131,9 @@ locale/                     # 插件元数据
 
 ## 数据与权限
 
-- **访问的域名**：`control.filtalgo.com`（Control 公开访客/会话 API，用于商品发现与客服入口查询）、`filtalgo.com`（筛电网关，用于购物车、地址、订单、结算与售后）、`buyer.filtalgo.com` / `service.filtalgo.com`（会员设备授权流程）、`m.filtalgo.com`（打开商城收银台与商家客服页）。插件不会访问其他业务域名，也不会在后台扫描本地文件。
+- **访问的域名**：`platform.filtalgo.com`（V3 Agent 平台网关：公开访客/会话 API 与 Control OAuth 授权，用于商品发现、客服入口查询和服务授权）、`filtalgo.com`（筛电网关，用于购物车、地址、订单、结算与售后）、`buyer.filtalgo.com` / `service.filtalgo.com`（会员设备授权流程）、`m.filtalgo.com`（打开商城收银台与商家客服页）。插件不会访问其他业务域名，也不会在后台扫描本地文件。
 - **什么时候请求**：网络请求由用户打开侧栏页面、点击按钮或在对话里提问触发；不做后台定时请求或本地目录扫描。
-- **授权**：发现类问答匿名可用；购物车、地址、订单、结算、售后需要用户完成一次筛电商城授权；客服入口使用单独的客服授权。两类凭据都保存在 DSH 的凭据存储中，插件不保存账号密码、支付卡号或验证码。
+- **授权**：发现类问答匿名可用；购物车、地址、订单、结算、售后需要用户完成一次筛电商城授权；客服入口使用单独的客服授权（V3 Control OAuth，凭据保存在 Control 的授权中心，本地只记录授权状态与撤销路径）。插件不保存账号密码、支付卡号或验证码。
 - **发送的数据**：对话中的自然语言问题会发给 Control 的托管 Agent 以生成推荐/客服结果；交易操作通过筛电网关完成。模型上下文中的手机号会打码，完整展示数据通过 DSH 的 `presentationMeta` 交给侧栏，不进入模型上下文。
 - **本地数据**：插件只在 `~/.dsh/dsh-shop/` 下保存运行必需的会话映射、24 小时客服入口缓存和操作耗时（不含问题文本）；设置 `DSH_SHOP_TIMING=1` 时才写分段计时。用户可在「我的」取消授权，或卸载插件后删除该目录。
 - **隐私政策**：https://www.filtalgo.com/privacy
@@ -139,7 +141,7 @@ locale/                     # 插件元数据
 ## 支持
 
 - 支持邮箱：**support@filtalgo.com**
-- 公开 GitHub Issues：https://github.com/Filtmall/dsh-shop/issues
+- 公开 GitHub Issues：https://github.com/filtalgo/dsh-shop/issues
 
 ## 许可证
 

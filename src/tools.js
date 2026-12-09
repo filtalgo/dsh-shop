@@ -103,7 +103,7 @@ function modeHint(mode) {
  */
 function chatMessage(result, cards) {
   if (cards && cards.mode === 'recommend' && cards.body) {
-    return `${cards.body}\n\n（以上是最终回答正文，请原样输出，不要改写、不要提“模板”或工具。）`
+    return `${cards.body}\n\n（以上是最终回答正文，请原样输出，不要改写；正文商品图必须保留，每张图单独一段、前后空行，图片和文字不要挤在同一行；不要省略图片；不要提“模板”或工具。）`
   }
   return describe(result) + modeHint(cards && cards.mode)
 }

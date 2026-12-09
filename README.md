@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/filtalgo/dsh-shop/releases"><img alt="Release" src="https://img.shields.io/badge/Release-v1.4.0-blue?logo=github"></a>
+  <a href="https://github.com/filtalgo/dsh-shop/releases"><img alt="Release" src="https://img.shields.io/badge/Release-v1.4.1-blue?logo=github"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-Apache--2.0-2EA44F?logo=apache"></a>
   <a href="package.json"><img alt="DSH" src="https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.5-5B6BFF"></a>
   <a href="https://github.com/filtalgo/dsh-shop"><img alt="Stars" src="https://img.shields.io/github/stars/filtalgo/dsh-shop?logo=github"></a>

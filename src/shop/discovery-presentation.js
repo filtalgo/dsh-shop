@@ -163,12 +163,12 @@ function comparisonLine(product) {
 function productBlock(product, index) {
   const title = String(product.title || `商品 ${index + 1}`)
   const spec = String(product.spec || '').trim()
-  const specText = spec && spec !== '默认' ? `（${spec}）` : ''
+  const specText = spec && spec !== '默认' && !title.includes(`（${spec}）`) ? `（${spec}）` : ''
   const price = formatPrice(product.price)
   const origin = formatPrice(product.originalPrice)
   const lines = []
   lines.push(`**${index + 1}. ${title}${specText}${price ? ` · ${price}` : ''}${origin ? ` ~~${origin}~~` : ''}**`)
-  if (product.thumbnail) lines.push(`![${title.replace(/[[\]]/gu, '')}](${product.thumbnail})`)
+  if (product.thumbnail) lines.push('', `![${title.replace(/[[\]]/gu, '')}](${product.thumbnail})`, '')
   const match = product.matchPercent ? `**匹配 ${product.matchPercent}%**` : '**匹配度待确认**'
   const reason = String(product.reason || '').trim()
   const caveat = String(product.caveat || '').trim()

@@ -8169,6 +8169,16 @@ var SHOP_CSS = `
 .fshop-advanced__body { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
 .fshop-param-note { display: flex; align-items: center; justify-content: space-between; gap: 8px;
   font-size: 12px; color: var(--fshop-faint); background: var(--fshop-soft); border-radius: 7px; padding: 5px 8px; }
+/* Product images in the assistant transcript: keep them block-level even when the model
+   writes the image inline in a paragraph. An inline large image makes the surrounding text
+   wrap around it and leaves a tall ragged line; a block image keeps the reading order. */
+[data-slot="conversation.chat.flow"] :where(p, li) img {
+  display: block;
+  max-width: min(100%, 420px);
+  height: auto;
+  margin: 10px 0;
+  border-radius: 8px;
+}
 /* The host creates one chat row per /shop command; a null command view would leave the
    row's gap behind as a blank block. The marker lets us drop the whole flow row. */
 @supports selector(:has(*)) {

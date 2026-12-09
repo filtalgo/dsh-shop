@@ -1,6 +1,10 @@
+<p align="center">
+  <img alt="Filtmall Logo" src="https://raw.githubusercontent.com/filtalgo/dsh-shop/main/assets/logo-light.png" width="200">
+</p>
+
 <h1 align="center">Filtmall Shopping · 筛电购物插件</h1>
 
-<p align="center">在 DeepSeek Harness 右侧栏里，用一句对话完成选品、比价、加购、下单与售后。</p>
+<p align="center">在 DeepSeek Harness 右侧栏里直接完成选品、比价、加购、结算、订单与售后——不用跳转商城页面。</p>
 
 <p align="center">
   <a href="README.md">简体中文</a> ｜ <a href="docs/DETAIL.en.md">English detail</a>
@@ -14,7 +18,20 @@
 </p>
 
 - **筛电（Filtmall）是什么**：筛电是面向 **Personal Agent（个人智能体）** 的**平台级 Business Agent**，也是一家主打极致性价比的智能体电商平台。你的 AI 助手接上筛电后，可以直接在对话里选品、核对成分与规格、比价、下单和售后——不用切多个 App，也不用自己翻评论凑满减。商品信息、价格与库存以实际服务响应为准。
-- **dsh-shop 是什么**：筛电官方开源的 **DeepSeek Harness（DSH）购物插件**，把筛电商城放进 DSH 右侧栏：推荐结果、商品详情、购物车、地址、订单、售后和客服入口都在同一个页内完成。
+- **dsh-shop 是什么**：筛电官方开源的 **DeepSeek Harness（DSH）购物插件**，把筛电商城放进 DSH 右侧栏：推荐结果、商品详情、购物车、地址、订单、售后和客服入口都在同一个页内完成，并且可以直接操作。
+
+## 右侧栏直接操作
+
+不是把结果贴在对话里就结束：右侧栏本身就是一个可操作的商城页面。
+
+- **商品卡**：看详情、切规格、加购、立即购买
+- **购物车**：勾选、改数量、删除、看合计、去结算
+- **收货地址**：新增、编辑、设默认，支持省/市/区/街道四级
+- **结算**：确认地址与金额、提交订单、打开官方收银台
+- **订单**：筛选、详情、取消、物流、售后、联系客服
+- **页内返回**：子页面都在右侧栏内切换，不离开当前对话
+
+所有写操作（加购、改地址、提交订单、发起售后）都会先向你确认；支付只打开筛电官方收银台。
 
 ## 为什么用筛电
 

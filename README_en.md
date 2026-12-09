@@ -101,6 +101,12 @@ See [GitHub Releases](https://github.com/filtalgo/dsh-shop/releases).
 - **Local isolation**: guest/member credentials live in the DSH credential store; service grants are held by Filtmall Control's authorization center. The plugin never stores passwords, card numbers or verification codes.
 - **No duplicate writes**: when a network failure leaves the result unknown, the plugin checks the state instead of resubmitting.
 
+## Privacy
+
+The plugin contacts Filtmall services only when you ask or act. Phone numbers are masked in model context; guest/member credentials live in the DSH credential store; passwords and card numbers are never stored.
+
+See the [Filtmall privacy policy](https://www.filtalgo.com/privacy).
+
 ## FAQ
 
 **Is it free?**

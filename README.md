@@ -7,7 +7,7 @@
 <p align="center">在 DeepSeek Harness 右侧栏里直接完成选品、比价、加购、结算、订单与售后——不用跳转商城页面。</p>
 
 <p align="center">
-  <a href="README.md">简体中文</a> ｜ <a href="docs/DETAIL.en.md">English detail</a>
+  <a href="README.md">简体中文</a> ｜ <a href="https://github.com/filtalgo/dsh-shop/blob/main/README_en.md">English</a>
 </p>
 
 <p align="center">

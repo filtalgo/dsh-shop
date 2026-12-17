@@ -101,6 +101,38 @@ function itemsAreGeneric(items) {
   return !Array.isArray(items) || items.length === 0 || items.every((item) => !item || item.title === '商品')
 }
 
+/**
+ * Non-destructively merges a later checkout step (e.g. `select_address` or `prepare_payment`)
+ * onto an earlier snapshot so partial gateway responses never wipe out `amounts` or `items`.
+ */
+function mergeCheckout(base, incoming) {
+  const prev = base && typeof base === 'object' ? base : {}
+  const next = incoming && typeof incoming === 'object' ? incoming : {}
+  const prevAmounts = prev.amounts && typeof prev.amounts === 'object' ? prev.amounts : {}
+  const nextAmounts = next.amounts && typeof next.amounts === 'object' ? next.amounts : {}
+  const prevItems = Array.isArray(prev.items) ? prev.items : []
+  const nextItems = Array.isArray(next.items) ? next.items : []
+  const mergedItems = !itemsAreGeneric(nextItems)
+    ? nextItems
+    : (!itemsAreGeneric(prevItems) ? prevItems : (nextItems.length ? nextItems : prevItems))
+  return {
+    ...prev,
+    ...next,
+    checkoutId: next.checkoutId || prev.checkoutId || null,
+    orderSn: next.orderSn || prev.orderSn || null,
+    paymentUrl: next.paymentUrl || prev.paymentUrl || null,
+    checkoutStatus: next.checkoutStatus || prev.checkoutStatus || null,
+    paymentStatus: next.paymentStatus || prev.paymentStatus || 'unpaid',
+    amounts: {
+      goods: nextAmounts.goods ?? prevAmounts.goods ?? null,
+      discount: nextAmounts.discount ?? prevAmounts.discount ?? null,
+      shipping: nextAmounts.shipping ?? prevAmounts.shipping ?? null,
+      total: nextAmounts.total ?? prevAmounts.total ?? null,
+    },
+    items: mergedItems,
+  }
+}
+
 /** Session goods: `checkout_session.line_items` (prices in cents). */
 function sessionItems(session) {
   const rows = Array.isArray(session && session.line_items) ? session.line_items : []
@@ -305,7 +337,8 @@ export function createCheckoutOps({ auth, gateway, metrics, now = () => Date.now
           const sku = identifier(args.sku)
           const quantity = Number.isSafeInteger(Number(args.qty)) && Number(args.qty) > 0 ? Number(args.qty) : 1
           if (!sku) return { error: '缺少 --sku' }
-          const buyNowKey = mutationKey(sessionId, 'buy-now', args.rev)
+          const buyNowKey = mutationKey(sessionId, `buy-now-${sku}`, args.rev)
+          const buyNowCheckoutId = checkoutIdFor(sessionId, `buy-now-${sku}-${args.rev ?? ''}`)
           await gateway.callTool('shopping.cart.clear', {
             way: 'BUY_NOW',
             confirm: true,
@@ -318,12 +351,18 @@ export function createCheckoutOps({ auth, gateway, metrics, now = () => Date.now
             cover: true,
             context: { idempotency_key: `${buyNowKey}-add` },
           }, { accessToken: token, timeoutMs })
-          const created = await gateway.callTool('shopping.checkout.create_from_cart', {
-            way: 'BUY_NOW',
-            checkout_id: checkoutId,
-            context: { idempotency_key: buyNowKey },
-          }, { accessToken: token, timeoutMs })
-          let checkout = normalizeCheckout(created, { mode: 'session' })
+          const [created, previewRaw] = await Promise.all([
+            gateway.callTool('shopping.checkout.create_from_cart', {
+              way: 'BUY_NOW',
+              checkout_id: buyNowCheckoutId,
+              context: { idempotency_key: buyNowKey },
+            }, { accessToken: token, timeoutMs }),
+            gateway.callTool('shopping.checkout.preview_total', {
+              way: 'BUY_NOW',
+            }, { accessToken: token, timeoutMs }).catch(() => null),
+          ])
+          const previewNorm = previewRaw ? normalizeCheckout(previewRaw, { mode: 'preview' }) : null
+          let checkout = mergeCheckout(previewNorm ? { ...previewNorm, mode: 'session' } : null, normalizeCheckout(created, { mode: 'session' }))
           const addressId = identifier(args.address) || await pickAddress(token)
           if (addressId && checkout.checkoutId) {
             const selected = await gateway.callTool('shopping.checkout.select_address', {
@@ -332,16 +371,19 @@ export function createCheckoutOps({ auth, gateway, metrics, now = () => Date.now
               context: { idempotency_key: `${buyNowKey}-addr` },
             }, { accessToken: token, timeoutMs })
             const refreshed = normalizeCheckout(selected, { mode: 'session' })
-            checkout = { ...checkout, ...refreshed, checkoutId: refreshed.checkoutId || checkout.checkoutId }
+            checkout = mergeCheckout(checkout, refreshed)
           }
           if (!checkout.checkoutId) throw new Error('立即购买没有返回 checkout_session_id')
-          const previewItemsNow = normalizeCheckout(added, { mode: 'preview' })
+          const addedPreview = normalizeCheckout(added, { mode: 'preview' })
+          const finalItems = !itemsAreGeneric(checkout.items)
+            ? checkout.items
+            : (previewNorm && previewNorm.items.length ? previewNorm.items : addedPreview.items)
           return encodeMachineBlock('已准备立即购买，确认地址与金额后提交订单', {
             kind: 'checkout',
             ...checkout,
             way: 'BUY_NOW',
             confirmable: true,
-            items: checkout.items.length ? checkout.items : previewItemsNow.items,
+            items: finalItems,
             at,
           })
         }
@@ -403,7 +445,7 @@ export function createCheckoutOps({ auth, gateway, metrics, now = () => Date.now
             }, { accessToken: token, timeoutMs })
             timing('checkout.gateway', { name: 'select_address', ms: now() - addressStartedAt })
             const refreshed = normalizeCheckout(selected, { mode: 'session' })
-            prepared = { ...prepared, ...refreshed, checkoutId: refreshed.checkoutId || prepared.checkoutId }
+            prepared = mergeCheckout(prepared, refreshed)
           }
           if (!prepared.checkoutId) throw new Error('结算单没有返回 checkout_session_id')
           timing('checkout.prepare.total', { ms: now() - startedAtMs })
@@ -466,7 +508,7 @@ export function createCheckoutOps({ auth, gateway, metrics, now = () => Date.now
           }, { accessToken: token, timeoutMs })
           timing('checkout.gateway', { name: 'select_address', ms: now() - startedAtMs })
           const refreshed = normalizeCheckout(selected, { mode: 'session' })
-          checkout = { ...checkout, ...refreshed, checkoutId: refreshed.checkoutId || checkout.checkoutId }
+          checkout = mergeCheckout(checkout, refreshed)
         }
         if (!checkout.checkoutId) throw new Error('结算单没有返回 checkout_session_id')
         const payStartedAt = now()

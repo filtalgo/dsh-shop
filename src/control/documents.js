@@ -70,6 +70,41 @@ export function latestDocument(documents, kind) {
   return best
 }
 
+export const SHOPPING_BLOCK_PREFIX = 'filtalgo.shopping.block:'
+export const PRODUCT_ANALYSIS_BLOCK_PREFIX = 'filtalgo.product-analysis.block:'
+export const ORDERS_DOCUMENT_KIND = 'filtalgo.commerce.orders'
+
+export function isSupportedBlockKind(kind) {
+  if (typeof kind !== 'string') return false
+  const trimmed = kind.trim()
+  return trimmed.startsWith(SHOPPING_BLOCK_PREFIX) || trimmed.startsWith(PRODUCT_ANALYSIS_BLOCK_PREFIX)
+}
+
+export function blockInfoOf(document) {
+  if (!document || document.deleted || typeof document !== 'object') return null
+  const kind = typeof document.kind === 'string' ? document.kind.trim() : ''
+  if (!isSupportedBlockKind(kind)) return null
+  const value = document.value && typeof document.value === 'object' ? document.value : {}
+  const block = value.block && typeof value.block === 'object' ? value.block : {}
+  const prefix = kind.startsWith(SHOPPING_BLOCK_PREFIX) ? SHOPPING_BLOCK_PREFIX : PRODUCT_ANALYSIS_BLOCK_PREFIX
+  const schema = typeof block.schema === 'string' && block.schema.trim() ? block.schema.trim() : kind.slice(prefix.length)
+  const payload = block.payload && typeof block.payload === 'object' ? block.payload : {}
+  const fallbackText = typeof block.fallbackText === 'string' ? block.fallbackText : ''
+  return { kind, schema, payload, fallbackText }
+}
+
+/** Latest non-deleted block document matching any schema in `schemas`, or null. */
+export function latestBlockBySchemas(documents, schemas) {
+  const allowed = schemas instanceof Set ? schemas : new Set(schemas || [])
+  let best = null
+  for (const document of documents || []) {
+    const info = blockInfoOf(document)
+    if (!info || !allowed.has(info.schema)) continue
+    if (!best || (document.revision || 0) >= (best.revision || 0)) best = document
+  }
+  return best
+}
+
 const PUBLIC_TEXT_KIND = 'filtalgo.shopping.text'
 const ANSWER_MAX_CHARS = 2_000
 

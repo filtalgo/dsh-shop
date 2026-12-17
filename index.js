@@ -37,6 +37,8 @@ const AGENT_ID = process.env.DSH_SHOP_AGENT_ID || 'filtmall-shopping-dsh'
 
 /** Command-path defaults; every value can be overridden by plugin config or env. */
 const COMMAND_DEFAULTS = Object.freeze({
+  controlUrl: CONTROL_URL,
+  agentId: AGENT_ID,
   gatewayUrl: process.env.DSH_SHOP_GATEWAY_URL || 'https://filtalgo.com',
   authUrl: process.env.DSH_SHOP_AUTH_URL || 'https://service.filtalgo.com',
   deviceClientId: process.env.DSH_SHOP_DEVICE_CLIENT_ID || 'cli_45967998b39d33fef027f496f95fe021',
@@ -78,13 +80,14 @@ export async function apply(ctx, config) {
   log(ctx, `[dsh-shop] conversation state: ${stateStore.file}`)
 
   const client = createControlClient({
-    origin: CONTROL_URL,
-    agentId: AGENT_ID,
+    origin: settings.controlUrl || CONTROL_URL,
+    agentId: settings.agentId || AGENT_ID,
     credentialStore: createCredentialStore(ctx),
     stateStore,
     // V3 OAuth grants are bound to the guest principal, so they outlive one conversation.
     grantStore: createCredentialStore(ctx, { id: 'a2a-grant' }),
   })
+  log(ctx, `[dsh-shop] control: ${settings.controlUrl || CONTROL_URL} (agent ${settings.agentId || AGENT_ID})`)
 
   // One CLI commerce stack shared by the model tools and the `/shop` command. Creating it
   // is cheap (no network), but keeping it disabled with the channel preserves the existing

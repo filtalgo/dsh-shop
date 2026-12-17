@@ -39,13 +39,13 @@ __export(index_exports, {
   default: () => index_default
 });
 module.exports = __toCommonJS(index_exports);
-var React18 = __toESM(require("react"), 1);
+var React20 = __toESM(require("react"), 1);
 
 // client/app.tsx
-var React16 = __toESM(require("react"), 1);
+var React18 = __toESM(require("react"), 1);
 
 // client/home.tsx
-var React5 = __toESM(require("react"), 1);
+var React8 = __toESM(require("react"), 1);
 
 // client/shared/ui.tsx
 var React = __toESM(require("react"), 1);
@@ -1887,173 +1887,11 @@ function filterSeenProducts(products, query) {
   });
 }
 
-// client/home.tsx
-var h4 = React5.createElement;
-var PROMPTS = [
-  "\u63A8\u8350 100 \u5143\u4EE5\u5185\u7684\u4FDD\u6E7F\u9762\u819C",
-  "\u5E2E\u6211\u6311\u4E00\u6B3E\u901A\u52E4\u53CC\u80A9\u5305",
-  "\u770B\u770B\u6211\u7684\u8D2D\u7269\u8F66",
-  "\u6211\u7684\u8BA2\u5355\u5230\u54EA\u4E86"
-];
-function ShopHome(props) {
-  const view = readShopView(props);
-  const controller = controllerFor(props.sessionId);
-  const snapshot = useShopSnapshot(controller);
-  const rev = commerceRev(view);
-  const enabled2 = commandsEnabled(view);
-  const cart = shopCart(snapshot, view);
-  const seenCount = collectSeenProducts(sortedTurns(view)).length;
-  const nav = props.onNavigate;
-  const open = props.openTab || openSidebarTab;
-  const [note, setNote] = React5.useState("");
-  const [sending, setSending] = React5.useState(null);
-  const busy = snapshot.pending.length > 0;
-  const auth = snapshot && snapshot.auth || commerceAuth(view);
-  const cartLoaded = React5.useRef(false);
-  React5.useEffect(() => {
-    controller.bind(props.sessionId, rev);
-  }, [props.sessionId, rev]);
-  React5.useEffect(() => {
-    if (!enabled2 || authBlocked(snapshot, view)) return;
-    if (!cart && !cartLoaded.current) {
-      cartLoaded.current = true;
-      void controller.refreshCart().then((outcome) => {
-        if (autoLoadRetryable(outcome)) cartLoaded.current = false;
-      });
-    }
-  }, [enabled2, cart, snapshot.auth, view && view.commerce ? view.commerce.authOff : null]);
-  const idleText = authBlocked(snapshot, view) ? "\u6388\u6743\u540E\u67E5\u770B" : enabled2 ? "\u52A0\u8F7D\u4E2D\u2026" : "\u672A\u5F00\u542F";
-  const cartText = cart ? `${cart.counts.selectedKinds} \u6B3E / ${cart.counts.selectedQuantity} \u4EF6` : idleText;
-  const seenText = seenCount > 0 ? `${seenCount} \u4EF6` : "\u6682\u65E0";
-  const sendPrompt = async (text2, index) => {
-    if (sending !== null) return;
-    setSending(index);
-    try {
-      const outcome = await sendPromptToSession(props.sessionId, text2);
-      if (outcome.ok) {
-        showToast("\u5DF2\u53D1\u9001\uFF0C\u7ED3\u679C\u4F1A\u51FA\u73B0\u5728\u53F3\u4FA7\u680F", "ok");
-        return;
-      }
-      copyText(text2);
-      showToast("\u5DF2\u590D\u5236\uFF0C\u7C98\u8D34\u5230\u5DE6\u4FA7\u5BF9\u8BDD\u53D1\u9001", "ok");
-    } finally {
-      setSending(null);
-    }
-  };
-  return h4(
-    "div",
-    { className: "fshop-home fshop-home--intro" },
-    authBlocked(snapshot, view) || Boolean(auth) ? h4(AuthPrompt, {
-      auth,
-      busy,
-      onOpen: (url) => setNote(openExternal(url)),
-      onConfirm: () => {
-        void controller.authStatus();
-      }
-    }) : null,
-    h4(
-      "section",
-      { className: "fshop-home-intro" },
-      h4("h1", { className: "fshop-home-intro__title" }, "\u60F3\u4E70\u70B9\u4EC0\u4E48\uFF1F"),
-      h4(
-        "p",
-        { className: "fshop-home-intro__sub" },
-        "\u5728\u5DE6\u4FA7\u5BF9\u8BDD\u91CC\u63CF\u8FF0\u54C1\u7C7B\u3001\u9884\u7B97\u6216\u7528\u9014\uFF0CAI \u5BFC\u8D2D\u4F1A\u628A\u5546\u54C1\u3001\u6BD4\u4EF7\u548C\u63A8\u8350\u7406\u7531\u653E\u5230\u8FD9\u4E2A\u4FA7\u680F\u3002"
-      ),
-      h4(
-        "div",
-        { className: "fshop-home-chips" },
-        ...PROMPTS.map((prompt, index) => h4("button", {
-          type: "button",
-          key: prompt,
-          className: "fshop-home-chip",
-          disabled: sending !== null,
-          "aria-busy": sending === index,
-          onClick: () => {
-            void sendPrompt(prompt, index);
-          }
-        }, prompt))
-      ),
-      h4("div", { className: "fshop-caption" }, "\u70B9\u4E00\u53E5\u76F4\u63A5\u53D1\u7ED9\u6211\uFF0C\u7ED3\u679C\u4F1A\u51FA\u73B0\u5728\u53F3\u4FA7\u680F\u3002")
-    ),
-    h4(
-      "section",
-      { className: "fshop-home-section" },
-      h4(
-        "div",
-        { className: "fshop-home-section-head" },
-        h4("span", { className: "fshop-home-section-title" }, "\u5DE5\u5177\u53F0")
-      ),
-      h4(
-        "div",
-        { className: "fshop-home-tools" },
-        h4(
-          "button",
-          { type: "button", className: "fshop-home-tool", onClick: () => nav("cart") },
-          h4("span", { className: "fshop-home-tool__label" }, "\u8D2D\u7269\u8F66"),
-          h4("strong", { className: "fshop-home-tool__value" }, cartText),
-          h4("span", { className: "fshop-home-tool__hint" }, "\u67E5\u770B\u5DF2\u9009\u5546\u54C1\u5E76\u7ED3\u7B97")
-        ),
-        h4(
-          "button",
-          {
-            type: "button",
-            className: "fshop-home-tool",
-            onClick: () => open("shop-recommendations", { params: { scope: "all" }, revealIfOpened: true })
-          },
-          h4("span", { className: "fshop-home-tool__label" }, "\u770B\u8FC7\u7684\u5546\u54C1"),
-          h4("strong", { className: "fshop-home-tool__value" }, seenText),
-          h4("span", { className: "fshop-home-tool__hint" }, "\u6C47\u603B\u8FD9\u4E2A\u5BF9\u8BDD\u51FA\u73B0\u8FC7\u7684\u5546\u54C1")
-        ),
-        h4(
-          "button",
-          { type: "button", className: "fshop-home-tool", onClick: () => nav("orders") },
-          h4("span", { className: "fshop-home-tool__label" }, "\u6211\u7684\u8BA2\u5355"),
-          h4("strong", { className: "fshop-home-tool__value" }, "\u5168\u90E8\u8BA2\u5355"),
-          h4("span", { className: "fshop-home-tool__hint" }, "\u7B5B\u9009\u3001\u7269\u6D41\u4E0E\u552E\u540E")
-        ),
-        h4(
-          "button",
-          { type: "button", className: "fshop-home-tool", onClick: () => nav("address") },
-          h4("span", { className: "fshop-home-tool__label" }, "\u6536\u8D27\u5730\u5740"),
-          h4("strong", { className: "fshop-home-tool__value" }, "\u7BA1\u7406\u5730\u5740"),
-          h4("span", { className: "fshop-home-tool__hint" }, "\u65B0\u589E\u3001\u7F16\u8F91\u3001\u8BBE\u9ED8\u8BA4")
-        ),
-        h4(
-          "button",
-          { type: "button", className: "fshop-home-tool", onClick: () => nav("after-sales") },
-          h4("span", { className: "fshop-home-tool__label" }, "\u552E\u540E\u8BB0\u5F55"),
-          h4("strong", { className: "fshop-home-tool__value" }, "\u9000\u6B3E\u4E0E\u9000\u8D27"),
-          h4("span", { className: "fshop-home-tool__hint" }, "\u67E5\u770B\u8FDB\u5EA6\u4E0E\u51ED\u8BC1")
-        ),
-        h4(
-          "button",
-          { type: "button", className: "fshop-home-tool", onClick: () => nav("me") },
-          h4("span", { className: "fshop-home-tool__label" }, "\u6211\u7684"),
-          h4("strong", { className: "fshop-home-tool__value" }, "\u8D26\u6237\u4E0E\u6388\u6743"),
-          h4("span", { className: "fshop-home-tool__hint" }, "\u8FDE\u63A5\u3001\u53D6\u6D88\u3001\u67E5\u770B\u72B6\u6001")
-        )
-      )
-    ),
-    h4(
-      "div",
-      { className: "fshop-home-quick__row" },
-      h4(Button, {
-        label: "\u67E5\u770B\u672C\u6B21\u63A8\u8350",
-        variant: "primary",
-        onClick: () => open("shop-recommendations", { revealIfOpened: true })
-      })
-    ),
-    note ? h4("div", { className: "fshop-caption" }, note) : null,
-    snapshot.error ? h4("div", { className: "fshop-caption" }, snapshot.error) : null
-  );
-}
-
-// client/me-page.tsx
+// client/p3-pages.tsx
 var React7 = __toESM(require("react"), 1);
 
 // client/shared/card-shell.tsx
-var React6 = __toESM(require("react"), 1);
+var React5 = __toESM(require("react"), 1);
 
 // client/navigation.ts
 var HOME = { view: "home", params: {} };
@@ -2112,6 +1950,10 @@ function routeForLegacy(kind, options) {
   switch (kind) {
     case "shop-recommendations":
       return { view: "recommendations", params };
+    case "shop-compare":
+      return { view: "compare", params };
+    case "shop-analysis":
+      return { view: "analysis", params };
     case "shop-detail":
       return { view: "product", params };
     case "shop-cart":
@@ -2140,26 +1982,26 @@ function navigateLegacy(kind, options) {
 }
 
 // client/shared/card-shell.tsx
-var h5 = React6.createElement;
+var h4 = React5.createElement;
 function CardShell(props) {
   const back = props.onBack || goBackOrHome;
   const showBack = props.showBack !== false;
-  return h5(
+  return h4(
     "div",
     { className: `fshop-page fshop-cardpage fshop-v4${props.className ? ` ${props.className}` : ""}` },
-    h5(
+    h4(
       "div",
       { className: "fshop-scroll fshop-cardpage__scroll" },
-      h5(
+      h4(
         "div",
         { className: "fshop-cardpage__head" },
-        props.title ? h5("div", { className: "fshop-cardpage__title" }, props.title) : null,
+        props.title ? h4("div", { className: "fshop-cardpage__title" }, props.title) : null,
         // Back sits with the page's own controls on the right, so every page reads the same:
         // title on the left, actions on the right.
-        h5(
+        h4(
           "div",
           { className: "fshop-cardpage__actions" },
-          showBack ? h5(
+          showBack ? h4(
             "button",
             {
               type: "button",
@@ -2172,10 +2014,10 @@ function CardShell(props) {
           props.aside || null
         )
       ),
-      props.nav && props.nav.length ? h5(
+      props.nav && props.nav.length ? h4(
         "div",
         { className: "fshop-cardnav" },
-        ...props.nav.map((item, index) => h5(
+        ...props.nav.map((item, index) => h4(
           "button",
           {
             type: "button",
@@ -2186,30 +2028,1129 @@ function CardShell(props) {
           item.label
         ))
       ) : null,
-      h5("div", { className: "fshop-cardpage__card" }, props.children)
+      h4("div", { className: "fshop-cardpage__card" }, props.children)
     ),
     props.footer || null
   );
 }
 
-// client/me-page.tsx
+// client/p3-cards.tsx
+var React6 = __toESM(require("react"), 1);
+var h5 = React6.createElement;
+var CITE_KIND_LABELS = {
+  REGULATORY: "\u76D1\u7BA1\u516C\u793A",
+  PLATFORM_INTERNAL: "\u5E73\u53F0\u6838\u9A8C",
+  PUBLIC_WEB: "\u516C\u5F00\u8D44\u6599",
+  PUBLIC_REVIEW: "\u516C\u5F00\u53E3\u7891"
+};
+function renderWithCitations(text2, onSelectCitation) {
+  const raw = typeof text2 === "string" ? text2 : "";
+  if (!raw || !/\[\d{1,2}\]/.test(raw)) return raw;
+  const parts = raw.split(/(\[\d{1,2}\])/g);
+  return parts.map((part, idx) => {
+    const match = /^\[(\d{1,2})\]$/.exec(part);
+    if (match) {
+      const citeNum = Number.parseInt(match[1], 10);
+      if (onSelectCitation) {
+        return h5("button", {
+          key: `c-${idx}`,
+          type: "button",
+          className: "fshop-cite-sup is-clickable",
+          title: `\u67E5\u770B\u5F15\u7528 [${citeNum}]`,
+          onClick: (event) => {
+            if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+            onSelectCitation(citeNum);
+          }
+        }, part);
+      }
+      return h5("sup", { key: `c-${idx}`, className: "fshop-cite-sup" }, part);
+    }
+    return part;
+  });
+}
+function returnStatusLabel(trust) {
+  if (!trust) return "\u9000\u6362\u89C4\u5219\u6682\u672A\u516C\u793A";
+  if (trust.returnStatus === "NOT_APPLICABLE") return "\u4E0D\u652F\u6301\u4E03\u5929\u65E0\u7406\u7531\u9000\u8D27";
+  if (trust.returnStatus === "SUPPORTED") return trust.returnPolicy || "\u652F\u6301\u4E03\u5929\u65E0\u7406\u7531\u9000\u8D27";
+  return trust.returnPolicy || "\u9000\u6362\u89C4\u5219\u6682\u672A\u516C\u793A";
+}
+function CitationsSection(props) {
+  const list = Array.isArray(props.citations) ? props.citations : [];
+  const [localOpen, setLocalOpen] = React6.useState(props.collapsible !== true);
+  if (!list.length) return null;
+  const isControlled = typeof props.expanded === "boolean";
+  const isOpen = isControlled ? props.expanded : localOpen;
+  const toggle = () => {
+    if (props.onToggle) props.onToggle();
+    else setLocalOpen((prev) => !prev);
+  };
+  const sorted = [...list].sort((a, b) => (a.index || 0) - (b.index || 0));
+  if (props.collapsible && !isOpen) {
+    return h5(
+      "button",
+      {
+        type: "button",
+        className: "fshop-cite-toggle",
+        "aria-expanded": false,
+        onClick: toggle
+      },
+      h5("span", null, h5("strong", null, "\u5F15\u7528\u8D44\u6599\u4E0E\u6838\u9A8C\u51FA\u5904"), `\uFF08\u5171 ${sorted.length} \u6761 \xB7 \u70B9\u51FB\u6587\u4E2D [n] \u81EA\u52A8\u5C55\u5F00\u5B9A\u4F4D\uFF09`),
+      h5("span", null, "\u5C55\u5F00 \u25BE")
+    );
+  }
+  return h5(
+    "section",
+    { className: "fshop-p3-sec is-cite" },
+    h5(
+      "div",
+      { className: "fshop-p3-sec-hd" },
+      h5("h4", null, `\u5F15\u7528\u8D44\u6599\u4E0E\u6838\u9A8C\u51FA\u5904\uFF08\u5171 ${sorted.length} \u6761\uFF09`),
+      props.collapsible ? h5("button", {
+        type: "button",
+        className: "fshop-p3-src-link",
+        "aria-expanded": true,
+        onClick: toggle
+      }, "\u6536\u8D77 \u25B4") : h5("span", null, "\u70B9\u51FB\u6587\u4E2D [n] \u53EF\u5B9A\u4F4D\u6765\u6E90")
+    ),
+    h5(
+      "ol",
+      { className: "fshop-ref-list" },
+      ...sorted.map((item) => {
+        const label = CITE_KIND_LABELS[item.kind] || "\u516C\u5F00\u8D44\u6599";
+        const isActive = props.activeIndex === item.index;
+        return h5(
+          "li",
+          {
+            key: `${item.index}-${item.title}`,
+            id: `fshop-cite-${item.index}`,
+            value: item.index,
+            className: isActive ? "is-active" : void 0
+          },
+          h5("strong", null, `\u3010${label}\u3011${item.title}`),
+          item.note ? h5("div", { className: "fshop-caption" }, item.note) : null,
+          item.url ? h5("button", {
+            type: "button",
+            className: "fshop-p3-src-link",
+            onClick: () => {
+              openExternal(item.url);
+            }
+          }, "\u67E5\u770B\u516C\u5F00\u539F\u6587 \u2197") : null
+        );
+      })
+    )
+  );
+}
+function TrustSection(props) {
+  const trust = props.trust;
+  if (!trust) return null;
+  const storeName = trust.storeName || "\u5E97\u94FA\u8D44\u8D28\u516C\u793A";
+  const licText = trust.licenseVerified && trust.businessLicenseMasked ? `\u8425\u4E1A\u6267\u7167\u5DF2\u6838\u9A8C\uFF08${trust.businessLicenseMasked}\uFF09` : trust.licenseVerified ? "\u8425\u4E1A\u6267\u7167\u5DF2\u6838\u9A8C" : "\u8425\u4E1A\u6267\u7167\u6682\u672A\u516C\u793A";
+  const retText = returnStatusLabel(trust);
+  const approvedAuths = (Array.isArray(trust.brandAuths) ? trust.brandAuths : []).filter((entry) => entry && entry.brandName && entry.status === "APPROVED").map((entry) => entry.brandName);
+  const csUrl = typeof props.customerServiceUrl === "string" && props.customerServiceUrl ? props.customerServiceUrl : null;
+  return h5(
+    "section",
+    { className: "fshop-p3-sec is-trust" },
+    h5(
+      "div",
+      { className: "fshop-p3-sec-hd" },
+      h5("h4", null, `\u5E97\u94FA\u8D44\u8D28\u4E0E\u670D\u52A1\u4FDD\u969C \xB7 ${storeName}`),
+      csUrl ? h5("button", {
+        type: "button",
+        className: "fshop-p3-src-link",
+        onClick: () => {
+          openExternal(csUrl);
+        }
+      }, "\u8054\u7CFB\u5BA2\u670D \u2197") : h5("span", { className: "fshop-hit-tag" }, "\u524D\u7F6E\u900F\u660E\u6838\u9A8C")
+    ),
+    h5(
+      "div",
+      { className: "fshop-p3-tags" },
+      h5(
+        "span",
+        { className: trust.licenseVerified ? "fshop-trust-tag" : "fshop-unit-cmp-tag" },
+        trust.licenseVerified ? `\u2713 ${licText}` : licText
+      ),
+      h5("span", {
+        className: trust.returnStatus === "NOT_APPLICABLE" ? "fm-save" : "fshop-trust-tag"
+      }, trust.returnStatus === "NOT_APPLICABLE" ? retText : `\u2713 ${retText}`),
+      approvedAuths.length ? h5("span", { className: "fshop-trust-tag" }, `\u2713 \u54C1\u724C\u6388\u6743\uFF1A${approvedAuths.slice(0, 4).join("\u3001")}`) : null
+    ),
+    h5(
+      "div",
+      { className: "fshop-param-grid" },
+      h5("div", null, h5("span", null, "\u552E\u540E\u9000\u6362\uFF1A"), h5("strong", null, retText)),
+      trust.deliveryPromise ? h5("div", null, h5("span", null, "\u53D1\u8D27\u627F\u8BFA\uFF1A"), trust.deliveryPromise) : null,
+      trust.shippingRule ? h5("div", null, h5("span", null, "\u8FD0\u8D39\u89C4\u5219\uFF1A"), trust.shippingRule) : null
+    )
+  );
+}
+var SYSTEM_DEFAULT_REVIEW_RE = /^(?:系统默认好评|默认好评|此用户没有填写评价|该用户没有填写评价|用户未填写评价)[。！!.、\s]*$/u;
+function DetailReviewsSection(props) {
+  const reviews = props.reviews;
+  if (!reviews) return null;
+  const summary = typeof reviews.summary === "string" ? reviews.summary.trim() : "";
+  const queriedAt = typeof reviews.queriedAt === "string" ? reviews.queriedAt.trim() : "";
+  const rawItems = Array.isArray(reviews.items) ? reviews.items : [];
+  let droppedDefaultBuyers = 0;
+  const items = rawItems.filter(
+    (it) => {
+      if (!it || it.sourceType !== "BUYER_REVIEW" && it.sourceType !== "TESTER_FEEDBACK") return false;
+      const content = typeof it.content === "string" ? it.content.trim() : "";
+      if (!content || SYSTEM_DEFAULT_REVIEW_RE.test(content)) {
+        if (it.sourceType === "BUYER_REVIEW") droppedDefaultBuyers += 1;
+        return false;
+      }
+      return true;
+    }
+  );
+  if (!summary && !items.length) return null;
+  const buyerSeen = items.filter((it) => it.sourceType === "BUYER_REVIEW").length;
+  const adjustedRawCount = Number.isInteger(reviews.buyerCount) && reviews.buyerCount > 0 ? Math.max(0, reviews.buyerCount - droppedDefaultBuyers) : 0;
+  const buyerCount = adjustedRawCount > 0 ? Math.max(adjustedRawCount, buyerSeen) : buyerSeen;
+  const hdRight = buyerCount > 0 ? `\u7AD9\u5185\u5DF2\u8D2D\u8BC4\u4EF7 ${buyerCount} \u6761` : "\u771F\u5B9E\u6838\u9A8C\u4E0E\u7EFC\u5408\u603B\u7ED3";
+  const qNote = queriedAt && !summary.includes(queriedAt) ? `\uFF08${queriedAt} \u67E5\u8BE2\uFF09` : "";
+  return h5(
+    "section",
+    { className: "fshop-p3-sec" },
+    h5(
+      "div",
+      { className: "fshop-p3-sec-hd" },
+      h5("h4", null, "\u5168\u7F51\u53E3\u7891\u8C03\u7814\u4E0E\u7CBE\u9009\u771F\u5B9E\u8BC4\u4EF7"),
+      h5("span", null, hdRight)
+    ),
+    summary ? h5(
+      "div",
+      { className: "fshop-rev-summary" },
+      h5("strong", null, `\u5168\u7F51\u53E3\u7891\u8C03\u7814\u603B\u7ED3${qNote}\uFF1A`),
+      renderWithCitations(summary)
+    ) : null,
+    items.length ? h5(
+      "div",
+      { className: "fshop-rev-list" },
+      ...items.map((rv, idx) => {
+        const isTester = rv.sourceType === "TESTER_FEEDBACK";
+        const badgeCls = isTester ? "fshop-rev-badge" : "fshop-rev-badge is-buyer";
+        const roleTxt = isTester ? "\u53D7\u9080\u4F53\u9A8C\u53CD\u9988" : "\u5DF2\u8D2D\u7528\u6237";
+        const rightParts = [];
+        const safeSpec = typeof rv.skuSpec === "string" && rv.skuSpec.trim() && !/^(?:https?:\/\/|data:)/i.test(rv.skuSpec.trim()) ? rv.skuSpec.trim() : "";
+        if (safeSpec) rightParts.push(`${isTester ? "\u89C4\u683C" : "\u5DF2\u8D2D"}\uFF1A${safeSpec}`);
+        if (rv.publishedAt) rightParts.push(rv.publishedAt);
+        const discParts = [];
+        if (isTester) {
+          if (rv.organizer) discParts.push(`\u7EC4\u7EC7\u65B9\uFF1A${rv.organizer}`);
+          if (rv.benefitDisclosure) discParts.push(`\u62AB\u9732\uFF1A${rv.benefitDisclosure}`);
+        }
+        return h5(
+          "div",
+          { key: `${rv.sourceType}-${rv.publishedAt || ""}-${idx}`, className: "fshop-rev-item" },
+          h5(
+            "div",
+            { className: "fshop-rev-head" },
+            h5(
+              "div",
+              { className: "fshop-rev-head__left" },
+              h5("span", { className: badgeCls }, roleTxt),
+              rv.authorMasked ? h5("span", { className: "fshop-rev-meta" }, rv.authorMasked) : null,
+              rv.rating ? h5("strong", null, rv.rating) : null
+            ),
+            rightParts.length ? h5("span", { className: "fshop-rev-meta" }, rightParts.join(" \xB7 ")) : null
+          ),
+          h5("div", { className: "fshop-rev-body" }, renderWithCitations(rv.content)),
+          discParts.length ? h5("div", { className: "fshop-rev-disc" }, discParts.join(" \xB7 ")) : null
+        );
+      })
+    ) : null
+  );
+}
+function PriceSamplesBox(props) {
+  const samples = Array.isArray(props.samples) ? props.samples : [];
+  if (!samples.length) return null;
+  return h5(
+    "div",
+    { className: "fm-cmp-box" },
+    h5(
+      "div",
+      { className: "fm-cmp-hd" },
+      h5("span", null, "\u591A\u5E73\u53F0\u6BD4\u4EF7\u53C2\u8003"),
+      h5("span", null, "\u4EC5\u540C\u89C4\u683C\u6807\u7ACB\u7701")
+    ),
+    ...samples.map((sample, idx) => h5(
+      "div",
+      { key: `${sample.platformName}-${idx}`, className: "fm-cmp-row" },
+      h5("span", { className: "fm-cmp-platform" }, sample.platformName),
+      sample.sameSpec ? h5(
+        React6.Fragment,
+        null,
+        h5("span", null, `\u540C\u89C4\u683C ${sample.comparisonPrice}`),
+        sample.savingAmount ? h5("span", { className: "fm-save" }, `\u7701 ${sample.savingAmount}`) : null,
+        sample.savingRate ? h5("span", { className: "fm-save-pct" }, `(${sample.savingRate}%)`) : null
+      ) : h5(
+        React6.Fragment,
+        null,
+        h5("span", null, `${sample.extSpecText || "\u5F02\u89C4\u683C"} ${sample.comparisonPrice}`),
+        h5("span", { className: "fshop-unit-cmp-tag" }, "\u5F02\u89C4\u683C/\u6298\u5408\u5355\u4EF7")
+      ),
+      sample.sourceUrl ? h5("button", {
+        type: "button",
+        className: "fm-src",
+        onClick: () => {
+          openExternal(sample.sourceUrl);
+        }
+      }, "\u67E5\u770B\u6765\u6E90 \u2197") : null
+    ))
+  );
+}
+function FmCompareCard(props) {
+  const items = Array.isArray(props.card && props.card.items) ? props.card.items : [];
+  if (items.length < 2) return null;
+  return h5(
+    "article",
+    { className: "fshop-p3-card" },
+    h5(
+      "div",
+      { className: "fshop-p3-sec-hd" },
+      h5("h4", null, `\u5019\u9009\u5546\u54C1\u5E76\u6392\u5BF9\u6BD4\uFF08\u5171 ${items.length} \u6B3E\uFF09`),
+      h5("span", null, "\u70B9\u51FB\u4EFB\u610F\u5546\u54C1\u67E5\u770B\u8BE6\u60C5")
+    ),
+    h5(
+      "div",
+      { className: "fshop-compare-grid" },
+      ...items.map((item, idx) => {
+        const isPrimary = idx === 0;
+        const sameCmps = (Array.isArray(item.priceSamples) ? item.priceSamples : []).filter((s) => s.sameSpec);
+        return h5(
+          "div",
+          {
+            key: item.id || `${idx}`,
+            className: `fshop-cmp-col${isPrimary ? " is-primary" : ""}`,
+            onClick: props.onOpenDetail ? () => props.onOpenDetail && props.onOpenDetail(item) : void 0,
+            role: props.onOpenDetail ? "button" : void 0,
+            tabIndex: props.onOpenDetail ? 0 : void 0,
+            onKeyDown: props.onOpenDetail ? (event) => {
+              if (event && (event.key === "Enter" || event.key === " ")) {
+                event.preventDefault();
+                props.onOpenDetail && props.onOpenDetail(item);
+              }
+            } : void 0
+          },
+          h5(
+            "div",
+            { className: "fm-badges" },
+            h5("span", { className: "fm-rank" }, `#${idx + 1} ${isPrimary ? "\u9996\u9009" : "\u5907\u9009"}`),
+            typeof item.matchPercent === "number" ? h5("span", { className: "fshop-match-pill" }, `\u5339\u914D ${item.matchPercent}%`) : null
+          ),
+          item.thumbnail ? h5(
+            "div",
+            { className: "fshop-cmp-col-img" },
+            h5("img", { src: item.thumbnail, alt: item.title, loading: "lazy" })
+          ) : null,
+          h5("div", { className: "fshop-cmp-col-title" }, item.title),
+          h5(
+            "div",
+            { className: "fm-price-line" },
+            h5("span", { className: "fm-price" }, item.price || "\u4EF7\u683C\u5F85\u786E\u8BA4"),
+            item.unitPrice ? h5("span", { className: "fm-unit" }, item.unitPrice) : null
+          ),
+          item.hitTags && item.hitTags.length ? h5(
+            "div",
+            { className: "fshop-p3-tags" },
+            ...item.hitTags.slice(0, 4).map((tag) => h5("span", { key: tag, className: "fshop-hit-tag" }, tag.startsWith("\u2713") ? tag : `\u2713 ${tag}`))
+          ) : null,
+          item.keyParams3 && item.keyParams3.length ? h5(
+            "div",
+            { className: "fshop-cmp-kv" },
+            h5("b", null, "\u6838\u5FC3\u53C2\u6570"),
+            item.keyParams3.join(" / ")
+          ) : item.dimensions && item.dimensions.length ? h5(
+            "div",
+            { className: "fshop-cmp-kv" },
+            ...item.dimensions.slice(0, 4).map((d, dIdx) => h5(
+              "div",
+              { key: `${d.label}-${dIdx}` },
+              d.label ? h5("b", null, d.label) : null,
+              d.value
+            ))
+          ) : null,
+          sameCmps.length ? h5(
+            "div",
+            { className: "fshop-cmp-kv" },
+            h5("b", null, "\u540C\u89C4\u683C\u6BD4\u4EF7"),
+            ...sameCmps.slice(0, 2).map((s, sIdx) => h5(
+              "div",
+              { key: `${s.platformName}-${sIdx}` },
+              `${s.platformName} ${s.comparisonPrice}${s.savingAmount ? `\uFF08\u7701 ${s.savingAmount}\uFF09` : ""}`
+            ))
+          ) : null,
+          item.reason ? h5("div", { className: "fshop-cmp-kv" }, h5("b", null, "\u63A8\u8350\u7406\u7531"), item.reason) : null,
+          item.caveat ? h5("div", { className: "fshop-caveat-bar" }, h5("strong", null, "\u6CE8\u610F\uFF1A"), item.caveat) : null,
+          props.onOpenDetail || props.onAdd && item.skuId ? h5(
+            "div",
+            { className: "fshop-cmp-actions" },
+            props.onAdd && item.skuId ? h5("button", {
+              type: "button",
+              className: "fm-btn fm-btn-soft",
+              onClick: (event) => {
+                if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+                props.onAdd && props.onAdd(item);
+              }
+            }, "\u52A0\u8D2D") : null,
+            props.onOpenDetail ? h5("button", {
+              type: "button",
+              className: "fm-btn fm-btn-main fshop-cmp-cta",
+              onClick: (event) => {
+                if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+                props.onOpenDetail && props.onOpenDetail(item);
+              }
+            }, "\u67E5\u770B\u8BE6\u60C5 \u203A") : null
+          ) : null
+        );
+      })
+    )
+  );
+}
+function FmDetailCard(props) {
+  const card = props.card;
+  if (!card || !card.title) return null;
+  return h5(
+    "article",
+    { className: "fshop-p3-card" },
+    h5(
+      "div",
+      { className: "fm-badges" },
+      h5("span", { className: "fm-rank" }, "\u5355\u54C1\u8BE6\u60C5"),
+      typeof card.matchPercent === "number" ? h5("span", { className: "fshop-match-pill" }, `\u5339\u914D ${card.matchPercent}%`) : null,
+      ...(card.hitTags || []).map((tag) => h5("span", { key: tag, className: "fshop-hit-tag" }, tag.startsWith("\u2713") ? tag : `\u2713 ${tag}`)),
+      card.availability ? h5("span", { className: "fm-stock" }, card.availability) : null
+    ),
+    h5(
+      "div",
+      { className: "fm-body" },
+      card.thumbnail ? h5(
+        "div",
+        { className: "fm-thumb fm-thumb--lg" },
+        h5("img", { src: card.thumbnail, alt: card.title, className: "fshop-fm-thumb-img", loading: "lazy" })
+      ) : null,
+      h5(
+        "div",
+        { className: "fm-meta" },
+        h5("h3", { className: "fm-title" }, card.title),
+        card.spec && card.spec !== "\u9ED8\u8BA4" ? h5("div", { className: "fm-spec-line" }, card.spec) : null,
+        h5(
+          "div",
+          { className: "fm-price-line" },
+          h5("span", { className: "fm-price" }, card.price || "\u4EF7\u683C\u5F85\u786E\u8BA4"),
+          card.originalPrice ? h5("span", { className: "fm-origin" }, card.originalPrice) : null,
+          card.unitPrice ? h5("span", { className: "fm-unit" }, card.unitPrice) : null
+        )
+      )
+    ),
+    card.reason ? h5("div", { className: "fm-reason" }, h5("strong", null, "\u63A8\u8350\u4F9D\u636E\uFF1A"), renderWithCitations(card.reason)) : null,
+    card.caveat ? h5("div", { className: "fshop-caveat-bar" }, h5("strong", null, "\u907F\u5751\u63D0\u9192\uFF1A"), renderWithCitations(card.caveat)) : null,
+    card.depuffSummary ? h5("div", { className: "fshop-caveat-bar" }, h5("strong", null, "\u5BA3\u4F20\u53BB\u6C34\u5206\uFF1A"), renderWithCitations(card.depuffSummary)) : null,
+    card.skus && card.skus.length ? h5(
+      "div",
+      { className: "fshop-p3-tags" },
+      ...card.skus.map((sku, idx) => h5(
+        "span",
+        {
+          key: sku.skuId || `${sku.spec}-${idx}`,
+          className: `fshop-p3-sku-pill${sku.isCurrent ? " is-cur" : ""}${sku.isOutOfStock ? " is-out" : ""}`
+        },
+        `${sku.spec}${sku.price ? ` \xB7 ${sku.price}` : ""}${sku.isCurrent ? "\uFF08\u5F53\u524D\uFF09" : sku.isOutOfStock ? " \xB7 \u7F3A\u8D27" : ""}`
+      ))
+    ) : null,
+    h5(TrustSection, { trust: card.trust, customerServiceUrl: card.customerServiceUrl }),
+    h5(PriceSamplesBox, { samples: card.priceSamples }),
+    card.groupedParams && card.groupedParams.length ? h5(
+      "section",
+      { className: "fshop-p3-sec" },
+      h5("div", { className: "fshop-p3-sec-hd" }, h5("h4", null, "\u5B8C\u6574\u5546\u54C1\u53C2\u6570"), h5("span", null, "\u5206\u7EC4\u6838\u9A8C")),
+      ...card.groupedParams.map((grp, gIdx) => h5(
+        "div",
+        { key: `${grp.group}-${gIdx}`, className: "fshop-param-grp" },
+        h5("div", { className: "fshop-param-grp-t" }, grp.group),
+        h5(
+          "div",
+          { className: "fshop-param-grid" },
+          ...grp.items.map((p, pIdx) => h5("div", { key: `${p.label}-${pIdx}` }, h5("span", null, `${p.label}\uFF1A`), p.value))
+        )
+      ))
+    ) : card.fullParams && card.fullParams.length ? h5(
+      "section",
+      { className: "fshop-p3-sec" },
+      h5("div", { className: "fshop-p3-sec-hd" }, h5("h4", null, `\u5B8C\u6574\u5546\u54C1\u53C2\u6570\uFF08${card.fullParams.length} \u9879\uFF09`)),
+      h5(
+        "div",
+        { className: "fshop-param-grid" },
+        ...card.fullParams.slice(0, 16).map((p, pIdx) => h5("div", { key: `${p.label}-${pIdx}` }, h5("span", null, `${p.label}\uFF1A`), p.value))
+      )
+    ) : null,
+    card.regulatoryEvidence && card.regulatoryEvidence.length ? h5(
+      "section",
+      { className: "fshop-p3-sec" },
+      h5("div", { className: "fshop-p3-sec-hd" }, h5("h4", null, "\u76D1\u7BA1\u4E0E\u5B98\u65B9\u8BC1\u636E"), h5("span", null, "\u5B98\u65B9\u5907\u6848\u6838\u9A8C")),
+      h5(
+        "ol",
+        { className: "fshop-ref-list" },
+        ...card.regulatoryEvidence.map((ev, idx) => h5(
+          "li",
+          { key: `${ev.publisher}-${idx}` },
+          h5("strong", null, ev.publisher),
+          "\uFF1A",
+          renderWithCitations(ev.summary),
+          ev.recordId ? `\uFF08${ev.recordId}\uFF09` : "",
+          ev.publicUrl ? h5("button", {
+            type: "button",
+            className: "fshop-p3-src-link",
+            onClick: () => {
+              openExternal(ev.publicUrl);
+            }
+          }, " \u516C\u5F00\u539F\u6587 \u2197") : null
+        ))
+      )
+    ) : null,
+    h5(DetailReviewsSection, { reviews: card.reviews }),
+    h5(CitationsSection, { citations: card.citations }),
+    props.onOpenDetail ? h5(
+      "div",
+      { className: "fm-footer" },
+      h5("span", { className: "fm-trust-line" }, card.customerServiceUrl ? "\u5DF2\u542B\u5E97\u94FA\u5BA2\u670D\u4E0E\u8D44\u8D28\u6838\u9A8C" : "\u524D\u7F6E\u900F\u660E\u6838\u9A8C \xB7 \u5BA2\u89C2\u53C2\u6570"),
+      h5("button", {
+        type: "button",
+        className: "fm-btn fm-btn-main",
+        onClick: () => props.onOpenDetail && props.onOpenDetail(card)
+      }, "\u6253\u5F00\u4FA7\u680F\u8BE6\u60C5\u4E0E\u52A0\u8D2D \u203A")
+    ) : null
+  );
+}
+function FmAnalysisCard(props) {
+  const card = props.card;
+  const [activeCite, setActiveCite] = React6.useState(null);
+  const [citationsOpen, setCitationsOpen] = React6.useState(false);
+  if (!card || !card.title || !card.summary) return null;
+  const inStock = card.mode === "in_stock";
+  const selectCitation = (index) => {
+    setActiveCite(index);
+    setCitationsOpen(true);
+    const scrollToTarget = () => {
+      if (typeof document === "undefined") return;
+      const target = document.getElementById(`fshop-cite-${index}`);
+      if (target && typeof target.scrollIntoView === "function") {
+        target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    };
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => requestAnimationFrame(scrollToTarget));
+    } else {
+      scrollToTarget();
+    }
+  };
+  return h5(
+    "article",
+    { className: "fshop-p3-card" },
+    h5(
+      "div",
+      { className: `fshop-bridge-banner ${inStock ? "is-instock" : "is-offsite"}` },
+      h5(
+        "div",
+        null,
+        h5("strong", null, inStock ? "\u2713 \u7B5B\u7535\u5728\u552E\u73B0\u8D27 \xB7 \u53EF\u76F4\u8FBE\u8BE6\u60C5\u4E0E\u52A0\u8D2D" : "\u7AD9\u5916/\u672A\u4E0A\u67B6\u5546\u54C1 \xB7 \u5168\u7F51\u53E3\u7891\u4E0E\u53BB\u6C34\u5206\u8C03\u7814"),
+        card.priceSummary ? h5("div", { className: "fshop-caption" }, card.priceSummary) : null
+      ),
+      inStock && (props.onOpenDetail || props.onAdd && card.skuId) ? h5(
+        "div",
+        { className: "fshop-row" },
+        props.onAdd && card.skuId ? h5("button", {
+          type: "button",
+          className: "fm-btn fm-btn-soft",
+          onClick: () => props.onAdd && props.onAdd(card)
+        }, "\u52A0\u5165\u8D2D\u7269\u8F66") : null,
+        props.onOpenDetail ? h5("button", {
+          type: "button",
+          className: "fm-btn fm-btn-main",
+          onClick: () => props.onOpenDetail && props.onOpenDetail(card)
+        }, "\u67E5\u770B\u5546\u54C1\u8BE6\u60C5 \u203A") : null
+      ) : null
+    ),
+    h5(
+      "div",
+      { className: "fm-body" },
+      card.thumbnail ? h5(
+        "div",
+        { className: "fm-thumb" },
+        h5("img", { src: card.thumbnail, alt: card.title, className: "fshop-fm-thumb-img", loading: "lazy" })
+      ) : null,
+      h5(
+        "div",
+        { className: "fm-meta" },
+        h5(
+          "div",
+          { className: "fm-badges" },
+          h5("span", { className: "fm-rank" }, inStock ? "\u5728\u552E\u6DF1\u5EA6\u5206\u6790" : "\u7AD9\u5916\u53E3\u7891\u8C03\u7814"),
+          h5("span", { className: "fshop-match-pill" }, "\u4E8B\u5B9E \xB7 \u53E3\u7891 \xB7 \u53BB\u6C34\u5206\u4E09\u5206\u79BB")
+        ),
+        h5("h3", { className: "fm-title" }, card.title),
+        card.confirmedVersion ? h5("span", { className: "fshop-ver-pill" }, card.confirmedVersion) : null
+      )
+    ),
+    h5("div", { className: "fm-reason" }, h5("strong", null, "\u6838\u9A8C\u7ED3\u8BBA\uFF1A"), renderWithCitations(card.summary, selectCitation)),
+    card.facts && card.facts.length ? h5(
+      "section",
+      { className: "fshop-p3-sec" },
+      h5("div", { className: "fshop-p3-sec-hd" }, h5("h4", null, "\u4E00\u3001\u5BA2\u89C2\u4E8B\u5B9E\u6838\u9A8C"), h5("span", null, "\u540C\u6B3E\u540C\u7248\u672C\u8D44\u6599")),
+      h5(
+        "ul",
+        { className: "fshop-ref-list is-disc" },
+        ...card.facts.map((fact, idx) => h5("li", { key: `f-${idx}` }, renderWithCitations(fact, selectCitation)))
+      )
+    ) : null,
+    card.depuffs && card.depuffs.length ? h5(
+      "section",
+      { className: "fshop-p3-sec is-depuff" },
+      h5("div", { className: "fshop-p3-sec-hd" }, h5("h4", null, "\u4E8C\u3001\u5BA3\u4F20\u8BDD\u672F\u53BB\u6C34\u5206\u5BF9\u7167"), h5("span", null, "\u5BA3\u79F0 vs \u5B9E\u636E")),
+      ...card.depuffs.map((item, idx) => h5(
+        "div",
+        { key: `d-${idx}`, className: "fshop-depuff-item" },
+        h5("span", { className: "fshop-depuff-claim" }, `\u5BA3\u79F0\uFF1A${item.claim}`),
+        h5("div", null, h5("strong", null, "\u53BB\u6C34\u5206\u5B9E\u636E\uFF1A"), renderWithCitations(item.reality, selectCitation))
+      ))
+    ) : null,
+    card.pros && card.pros.length || card.cons && card.cons.length ? h5(
+      "section",
+      { className: "fshop-p3-sec" },
+      h5(
+        "div",
+        { className: "fshop-p3-sec-hd" },
+        h5("h4", null, card.hasReviews ? "\u5168\u7F51\u53E3\u7891\u8C03\u7814\u6C47\u603B" : "\u6838\u5FC3\u4F18\u52BF\u4E0E\u5C40\u9650\u5BF9\u7167"),
+        h5("span", null, "\u6B63\u8D1F\u5411\u517C\u987E")
+      ),
+      h5(
+        "div",
+        { className: "fshop-pros-cons" },
+        card.pros && card.pros.length ? h5(
+          "div",
+          { className: "fshop-pc-box is-pro" },
+          h5("strong", { className: "fshop-pc-title-pro" }, "\u2713 \u9AD8\u9891\u6B63\u5411\u6838\u5B9E"),
+          ...card.pros.map((p, idx) => h5("div", { key: `p-${idx}` }, "\u2022 ", renderWithCitations(p, selectCitation)))
+        ) : null,
+        card.cons && card.cons.length ? h5(
+          "div",
+          { className: "fshop-pc-box is-con" },
+          h5("strong", { className: "fshop-pc-title-con" }, "! \u5C40\u9650\u4E0E\u614E\u7528"),
+          ...card.cons.map((c, idx) => h5("div", { key: `c-${idx}` }, "\u2022 ", renderWithCitations(c, selectCitation)))
+        ) : null
+      )
+    ) : null,
+    card.caveat ? h5("div", { className: "fshop-caveat-bar" }, h5("strong", null, "\u91CD\u8981\u63D0\u9192\u4E0E\u8FB9\u754C\uFF1A"), renderWithCitations(card.caveat, selectCitation)) : null,
+    h5(CitationsSection, {
+      citations: card.citations,
+      activeIndex: activeCite,
+      collapsible: true,
+      expanded: citationsOpen,
+      onToggle: () => setCitationsOpen((prev) => !prev)
+    }),
+    !inStock && props.onAskAlternative ? h5(
+      "div",
+      { className: "fshop-action-bridge" },
+      h5("span", null, "\u7B5B\u7535\u6682\u672A\u4E0A\u67B6\u8FD9\u6B3E\uFF0C\u60F3\u770B\u540C\u529F\u6548\u9AD8\u6027\u4EF7\u6BD4\u73B0\u8D27\uFF1F"),
+      h5("button", {
+        type: "button",
+        className: "fshop-bridge-btn",
+        disabled: props.askingAlternative === true,
+        onClick: () => props.onAskAlternative && props.onAskAlternative(card)
+      }, props.askingAlternative ? "\u5DF2\u53D1\u9001\u2026" : "\u627E\u7B5B\u7535\u540C\u6B3E\u5E73\u66FF \u203A")
+    ) : null
+  );
+}
+function FmOrdersCard(props) {
+  const card = props.card;
+  if (!card) return null;
+  if (card.status !== "current") {
+    return h5(
+      "article",
+      { className: "fshop-p3-card" },
+      h5("div", { className: "fshop-p3-sec-hd" }, h5("h4", null, "\u6211\u7684\u8BA2\u5355"), h5("span", null, "\u5F85\u6838\u5B9E")),
+      h5("div", { className: "fshop-sub" }, "\u8BA2\u5355\u72B6\u6001\u6682\u4E0D\u53EF\u7528\uFF0C\u8BF7\u524D\u5F80\u53F3\u4FA7\u300C\u6211\u7684\u8BA2\u5355\u300D\u5237\u65B0\u786E\u8BA4\u3002"),
+      props.onOpenAllOrders ? h5("button", {
+        type: "button",
+        className: "fm-btn fm-btn-sub",
+        onClick: props.onOpenAllOrders
+      }, "\u6253\u5F00\u6211\u7684\u8BA2\u5355 \u203A") : null
+    );
+  }
+  const visible = (Array.isArray(card.orders) ? card.orders : []).slice(0, 3);
+  if (!visible.length) return null;
+  const totalCount = Math.max(card.totalCount || 0, visible.length);
+  return h5(
+    "article",
+    { className: "fshop-p3-card" },
+    h5(
+      "div",
+      { className: "fshop-p3-sec-hd" },
+      h5("h4", null, `\u6211\u7684\u8BA2\u5355\uFF08${totalCount > visible.length ? `\u8FD1 ${visible.length} / \u5171 ${totalCount} \u7B14` : `\u5171 ${totalCount} \u7B14`}\uFF09`),
+      h5("span", null, "\u8FDB\u884C\u4E2D\u4F18\u5148")
+    ),
+    h5(
+      "div",
+      { className: "fshop-stack fshop-stack--tight" },
+      ...visible.map((order) => {
+        const firstItem = order.items && order.items[0] ? order.items[0] : null;
+        const title = firstItem ? `${firstItem.title}${order.items.length > 1 ? ` \u7B49 ${order.items.length} \u4EF6` : ""}` : `\u8BA2\u5355 ${order.orderSn}`;
+        return h5(
+          "button",
+          {
+            key: order.orderSn,
+            type: "button",
+            className: "fshop-p3-order-row",
+            onClick: () => {
+              props.onOpenOrder && props.onOpenOrder(order.orderSn);
+            }
+          },
+          h5(
+            "div",
+            { className: "fshop-row--between" },
+            h5("span", { className: "fshop-service-order__sn" }, order.orderSn),
+            h5("span", { className: `fshop-hit-tag${order.rawStatus === "CANCELLED" ? " is-muted" : ""}` }, order.status)
+          ),
+          h5(
+            "div",
+            { className: "fshop-row--between" },
+            h5("span", { className: "fshop-sub" }, title),
+            order.amount ? h5("span", { className: "fshop-price-sm" }, order.amount) : null
+          ),
+          order.createdAt || order.storeName ? h5("div", { className: "fshop-caption" }, [order.storeName, order.createdAt].filter(Boolean).join(" \xB7 ")) : null
+        );
+      })
+    ),
+    props.onOpenAllOrders && totalCount > visible.length ? h5(
+      "div",
+      { className: "fm-footer" },
+      h5("span", { className: "fm-trust-line" }, `\u8FD8\u6709 ${totalCount - visible.length} \u7B14\u5386\u53F2\u8BA2\u5355`),
+      h5("button", {
+        type: "button",
+        className: "fm-btn fm-btn-main",
+        onClick: props.onOpenAllOrders
+      }, `\u67E5\u770B\u5168\u90E8 ${totalCount} \u7B14\u8BA2\u5355 \u203A`)
+    ) : props.onOpenAllOrders ? h5(
+      "div",
+      { className: "fm-footer" },
+      h5("span", { className: "fm-trust-line" }, "\u70B9\u51FB\u5355\u7B14\u53EF\u67E5\u7269\u6D41\u3001\u552E\u540E\u4E0E\u5BA2\u670D"),
+      h5("button", {
+        type: "button",
+        className: "fm-btn fm-btn-sub",
+        onClick: props.onOpenAllOrders
+      }, "\u6253\u5F00\u6211\u7684\u8BA2\u5355 \u203A")
+    ) : null
+  );
+}
+
+// client/p3-pages.tsx
 var h6 = React7.createElement;
+function collectCompareTurns(view) {
+  const out = [];
+  for (const turn of sortedTurns(view)) {
+    if (turn.compareCard && Array.isArray(turn.compareCard.items) && turn.compareCard.items.length >= 2) {
+      out.push({ turn: turn.turn, card: turn.compareCard });
+    }
+  }
+  return out;
+}
+function collectAnalysisTurns(view) {
+  const out = [];
+  for (const turn of sortedTurns(view)) {
+    if (turn.analysisCard && turn.analysisCard.title && turn.analysisCard.summary) {
+      out.push({ turn: turn.turn, card: turn.analysisCard });
+    }
+  }
+  return out;
+}
+function ComparePage(props) {
+  const view = readShopView(props);
+  const params = props.params && typeof props.params === "object" ? props.params : {};
+  const history = collectCompareTurns(view);
+  const currentEntry = (typeof params.turn === "number" ? history.find((entry) => entry.turn === params.turn) : null) || history[0] || null;
+  const card = currentEntry ? currentEntry.card : null;
+  const controller = controllerFor(props.sessionId);
+  const snapshot = useShopSnapshot(controller);
+  const enabled2 = commandsEnabled(view);
+  const rev = commerceRev(view);
+  const open = props.openTab || openSidebarTab;
+  const [askingAlt, setAskingAlt] = React7.useState(false);
+  React7.useEffect(() => {
+    controller.bind(props.sessionId, rev);
+  }, [props.sessionId, rev]);
+  const askAlternative = async (target) => {
+    if (askingAlt) return;
+    const prompt = `\u5E2E\u6211\u5728\u7B5B\u7535\u627E\u51E0\u6B3E\u7C7B\u4F3C\u300C${target.title}\u300D\u7684\u5728\u552E\u5E73\u66FF\u6216\u540C\u529F\u6548\u5546\u54C1\uFF0C\u53EA\u67E5\u8BE2`;
+    setAskingAlt(true);
+    try {
+      const outcome = await sendPromptToSession(props.sessionId, prompt);
+      if (outcome.ok) {
+        showToast("\u5DF2\u53D1\u9001\u81F3\u5DE6\u4FA7\u5BF9\u8BDD\uFF0C\u7A0D\u540E\u53F3\u4FA7\u5C55\u793A\u63A8\u8350", "ok");
+        return;
+      }
+      copyText(prompt);
+      showToast("\u5DF2\u590D\u5236\uFF0C\u7C98\u8D34\u5230\u5DE6\u4FA7\u5BF9\u8BDD\u53D1\u9001", "ok");
+    } finally {
+      setAskingAlt(false);
+    }
+  };
+  const openDetail = (item) => {
+    open("shop-detail", {
+      params: {
+        productId: item.id || item.goodsId || item.skuId || "",
+        goodsId: item.goodsId || "",
+        skuId: item.skuId || "",
+        title: item.title
+      },
+      revealIfOpened: true
+    });
+  };
+  const addItem = (item) => {
+    if (authBlocked(snapshot, view)) {
+      requestConfirm({
+        title: "\u9700\u8981\u5148\u5B8C\u6210\u7B5B\u7535\u5546\u57CE\u6388\u6743",
+        message: "\u5728\u300C\u6211\u7684\u300D\u91CC\u5B8C\u6210\u6388\u6743\u540E\uFF0C\u5C31\u80FD\u52A0\u5165\u8D2D\u7269\u8F66\u3002",
+        confirmLabel: "\u53BB\u300C\u6211\u7684\u300D\u6388\u6743",
+        cancelLabel: "\u7A0D\u540E",
+        onConfirm: async () => {
+          open("shop-me");
+        }
+      });
+      return;
+    }
+    if (!enabled2) {
+      showToast("\u547D\u4EE4\u901A\u9053\u672A\u542F\u7528\uFF0C\u6682\u65F6\u4E0D\u80FD\u52A0\u8D2D", "error");
+      return;
+    }
+    if (!item.skuId) {
+      showToast("\u8FD9\u4EF6\u5546\u54C1\u8FD8\u6CA1\u8FD4\u56DE\u89C4\u683C\uFF0C\u5148\u53BB\u8BE6\u60C5\u9875\u786E\u8BA4", "error");
+      openDetail(item);
+      return;
+    }
+    requestConfirm({
+      title: "\u52A0\u8D2D\u786E\u8BA4",
+      message: h6(
+        "div",
+        { className: "fshop-stack fshop-stack--tight" },
+        h6("div", null, item.title),
+        h6("div", { className: "fshop-caption" }, [item.spec, item.price].filter(Boolean).join(" \xB7 ") || ""),
+        h6("div", { className: "fshop-caption" }, "\u51C6\u5907\u5C06\u8FD9\u4EF6\u5546\u54C1\u52A0\u5165\u300C\u8D2D\u7269\u8F66\u300D\uFF0C\u8BF7\u786E\u8BA4\u3002")
+      ),
+      confirmLabel: "\u786E\u8BA4\u52A0\u5165\u8D2D\u7269\u8F66",
+      onConfirm: async () => {
+        const outcome = await controller.add(item.skuId, null, 1);
+        if (outcome && outcome.busy) showToast("\u4E0A\u4E00\u6B21\u64CD\u4F5C\u8FD8\u6CA1\u5B8C\u6210\uFF0C\u8BF7\u7A0D\u5019", "error");
+        else if (outcome && outcome.ok === false) showToast(outcome.text || "\u52A0\u5165\u8D2D\u7269\u8F66\u5931\u8D25", "error");
+        else showToast("\u5DF2\u52A0\u5165\u8D2D\u7269\u8F66", "ok");
+      }
+    });
+  };
+  if (!card || !Array.isArray(card.items) || card.items.length < 2) {
+    return h6(
+      CardShell,
+      { title: "\u5546\u54C1\u5BF9\u6BD4" },
+      h6(Empty, {
+        title: "\u5F53\u524D\u6CA1\u6709\u53EF\u5BF9\u6BD4\u7684\u5546\u54C1",
+        hint: "\u5728\u5DE6\u4FA7\u5BF9\u8BDD\u91CC\u63D0\u51FA\u300C\u5BF9\u6BD4\u7B2C\u4E00\u6B3E\u548C\u7B2C\u4E8C\u6B3E\u300D\u540E\uFF0C\u5E76\u6392\u5BF9\u6BD4\u5361\u4F1A\u5C55\u793A\u5728\u8FD9\u91CC\u3002",
+        action: h6(Button, { label: "\u56DE\u9996\u9875", variant: "secondary", onClick: () => open("shop-home") })
+      })
+    );
+  }
+  return h6(
+    CardShell,
+    { title: `\u5546\u54C1\u5BF9\u6BD4\uFF08\u5171 ${card.items.length} \u6B3E\uFF09` },
+    h6(FmCompareCard, { card, onOpenDetail: openDetail, onAdd: addItem })
+  );
+}
+function AnalysisPage(props) {
+  const view = readShopView(props);
+  const params = props.params && typeof props.params === "object" ? props.params : {};
+  const history = collectAnalysisTurns(view);
+  const currentEntry = (typeof params.turn === "number" ? history.find((entry) => entry.turn === params.turn) : null) || history[0] || null;
+  const card = currentEntry ? currentEntry.card : null;
+  const controller = controllerFor(props.sessionId);
+  const snapshot = useShopSnapshot(controller);
+  const enabled2 = commandsEnabled(view);
+  const rev = commerceRev(view);
+  const open = props.openTab || openSidebarTab;
+  const [askingAlt, setAskingAlt] = React7.useState(false);
+  React7.useEffect(() => {
+    controller.bind(props.sessionId, rev);
+  }, [props.sessionId, rev]);
+  const askAlternative = async (target) => {
+    if (askingAlt) return;
+    const prompt = `\u5E2E\u6211\u5728\u7B5B\u7535\u627E\u51E0\u6B3E\u7C7B\u4F3C\u300C${target.title}\u300D\u7684\u5728\u552E\u5E73\u66FF\u6216\u540C\u529F\u6548\u5546\u54C1\uFF0C\u53EA\u67E5\u8BE2`;
+    setAskingAlt(true);
+    try {
+      const outcome = await sendPromptToSession(props.sessionId, prompt);
+      if (outcome.ok) {
+        showToast("\u5DF2\u53D1\u9001\u81F3\u5DE6\u4FA7\u5BF9\u8BDD\uFF0C\u7A0D\u540E\u53F3\u4FA7\u5C55\u793A\u63A8\u8350", "ok");
+        return;
+      }
+      copyText(prompt);
+      showToast("\u5DF2\u590D\u5236\uFF0C\u7C98\u8D34\u5230\u5DE6\u4FA7\u5BF9\u8BDD\u53D1\u9001", "ok");
+    } finally {
+      setAskingAlt(false);
+    }
+  };
+  const openDetail = (target) => {
+    open("shop-detail", {
+      params: {
+        productId: target.goodsId || target.skuId || "",
+        goodsId: target.goodsId || "",
+        skuId: target.skuId || "",
+        title: target.title
+      },
+      revealIfOpened: true
+    });
+  };
+  const addItem = (target) => {
+    if (authBlocked(snapshot, view)) {
+      requestConfirm({
+        title: "\u9700\u8981\u5148\u5B8C\u6210\u7B5B\u7535\u5546\u57CE\u6388\u6743",
+        message: "\u5728\u300C\u6211\u7684\u300D\u91CC\u5B8C\u6210\u6388\u6743\u540E\uFF0C\u5C31\u80FD\u52A0\u5165\u8D2D\u7269\u8F66\u3002",
+        confirmLabel: "\u53BB\u300C\u6211\u7684\u300D\u6388\u6743",
+        cancelLabel: "\u7A0D\u540E",
+        onConfirm: async () => {
+          open("shop-me");
+        }
+      });
+      return;
+    }
+    if (!enabled2 || !target.skuId) {
+      openDetail(target);
+      return;
+    }
+    requestConfirm({
+      title: "\u52A0\u8D2D\u786E\u8BA4",
+      message: h6(
+        "div",
+        { className: "fshop-stack fshop-stack--tight" },
+        h6("div", null, target.title),
+        h6("div", { className: "fshop-caption" }, "\u51C6\u5907\u5C06\u8FD9\u4EF6\u5546\u54C1\u52A0\u5165\u300C\u8D2D\u7269\u8F66\u300D\uFF0C\u8BF7\u786E\u8BA4\u3002")
+      ),
+      confirmLabel: "\u786E\u8BA4\u52A0\u5165\u8D2D\u7269\u8F66",
+      onConfirm: async () => {
+        const outcome = await controller.add(target.skuId, null, 1);
+        if (outcome && outcome.busy) showToast("\u4E0A\u4E00\u6B21\u64CD\u4F5C\u8FD8\u6CA1\u5B8C\u6210\uFF0C\u8BF7\u7A0D\u5019", "error");
+        else if (outcome && outcome.ok === false) showToast(outcome.text || "\u52A0\u5165\u8D2D\u7269\u8F66\u5931\u8D25", "error");
+        else showToast("\u5DF2\u52A0\u5165\u8D2D\u7269\u8F66", "ok");
+      }
+    });
+  };
+  if (!card) {
+    return h6(
+      CardShell,
+      { title: "\u6DF1\u5EA6\u8C03\u7814" },
+      h6(Empty, {
+        title: "\u5F53\u524D\u6CA1\u6709\u5546\u54C1\u5206\u6790\u6216\u53E3\u7891\u8C03\u7814\u7ED3\u679C",
+        hint: "\u5728\u5DE6\u4FA7\u5BF9\u8BDD\u91CC\u8BE2\u95EE\u5546\u54C1\u6210\u5206\u3001\u53E3\u7891\u6216\u53BB\u6C34\u5206\u6838\u9A8C\uFF0C\u8BE6\u7EC6\u62A5\u544A\u4F1A\u5C55\u793A\u5728\u8FD9\u91CC\u3002",
+        action: h6(Button, { label: "\u56DE\u9996\u9875", variant: "secondary", onClick: () => open("shop-home") })
+      })
+    );
+  }
+  return h6(
+    CardShell,
+    { title: card.mode === "in_stock" ? "\u5728\u552E\u6DF1\u5EA6\u5206\u6790" : "\u5168\u7F51\u53E3\u7891\u8C03\u7814" },
+    h6(FmAnalysisCard, {
+      card,
+      onOpenDetail: openDetail,
+      onAdd: addItem,
+      onAskAlternative: askAlternative,
+      askingAlternative: askingAlt
+    })
+  );
+}
+
+// client/home.tsx
+var h7 = React8.createElement;
+var PROMPTS = [
+  "\u63A8\u8350 100 \u5143\u4EE5\u5185\u7684\u4FDD\u6E7F\u9762\u819C",
+  "\u5E2E\u6211\u6311\u4E00\u6B3E\u901A\u52E4\u53CC\u80A9\u5305",
+  "\u770B\u770B\u6211\u7684\u8D2D\u7269\u8F66",
+  "\u6211\u7684\u8BA2\u5355\u5230\u54EA\u4E86"
+];
+function ShopHome(props) {
+  const view = readShopView(props);
+  const controller = controllerFor(props.sessionId);
+  const snapshot = useShopSnapshot(controller);
+  const rev = commerceRev(view);
+  const enabled2 = commandsEnabled(view);
+  const cart = shopCart(snapshot, view);
+  const seenCount = collectSeenProducts(sortedTurns(view)).length;
+  const compareCount = collectCompareTurns(view).length;
+  const analysisCount = collectAnalysisTurns(view).length;
+  const nav = props.onNavigate;
+  const open = props.openTab || openSidebarTab;
+  const [note, setNote] = React8.useState("");
+  const [sending, setSending] = React8.useState(null);
+  const busy = snapshot.pending.length > 0;
+  const auth = snapshot && snapshot.auth || commerceAuth(view);
+  const cartLoaded = React8.useRef(false);
+  React8.useEffect(() => {
+    controller.bind(props.sessionId, rev);
+  }, [props.sessionId, rev]);
+  React8.useEffect(() => {
+    if (!enabled2 || authBlocked(snapshot, view)) return;
+    if (!cart && !cartLoaded.current) {
+      cartLoaded.current = true;
+      void controller.refreshCart().then((outcome) => {
+        if (autoLoadRetryable(outcome)) cartLoaded.current = false;
+      });
+    }
+  }, [enabled2, cart, snapshot.auth, view && view.commerce ? view.commerce.authOff : null]);
+  const idleText = authBlocked(snapshot, view) ? "\u6388\u6743\u540E\u67E5\u770B" : enabled2 ? "\u52A0\u8F7D\u4E2D\u2026" : "\u672A\u5F00\u542F";
+  const cartText = cart ? `${cart.counts.selectedKinds} \u6B3E / ${cart.counts.selectedQuantity} \u4EF6` : idleText;
+  const seenText = seenCount > 0 ? `${seenCount} \u4EF6` : compareCount + analysisCount > 0 ? `${compareCount + analysisCount} \u4EFD\u8BB0\u5F55` : "\u6682\u65E0";
+  const seenHint = compareCount > 0 || analysisCount > 0 ? [
+    compareCount > 0 ? `${compareCount} \u7EC4\u5BF9\u6BD4` : "",
+    analysisCount > 0 ? `${analysisCount} \u4EFD\u8C03\u7814` : ""
+  ].filter(Boolean).join(" \xB7 ") : "\u6C47\u603B\u5546\u54C1\u3001\u5BF9\u6BD4\u4E0E\u53E3\u7891\u8C03\u7814";
+  const sendPrompt = async (text2, index) => {
+    if (sending !== null) return;
+    setSending(index);
+    try {
+      const outcome = await sendPromptToSession(props.sessionId, text2);
+      if (outcome.ok) {
+        showToast("\u5DF2\u53D1\u9001\uFF0C\u7ED3\u679C\u4F1A\u51FA\u73B0\u5728\u53F3\u4FA7\u680F", "ok");
+        return;
+      }
+      copyText(text2);
+      showToast("\u5DF2\u590D\u5236\uFF0C\u7C98\u8D34\u5230\u5DE6\u4FA7\u5BF9\u8BDD\u53D1\u9001", "ok");
+    } finally {
+      setSending(null);
+    }
+  };
+  return h7(
+    "div",
+    { className: "fshop-home fshop-home--intro" },
+    authBlocked(snapshot, view) || Boolean(auth) ? h7(AuthPrompt, {
+      auth,
+      busy,
+      onOpen: (url) => setNote(openExternal(url)),
+      onConfirm: () => {
+        void controller.authStatus();
+      }
+    }) : null,
+    h7(
+      "section",
+      { className: "fshop-home-intro" },
+      h7("h1", { className: "fshop-home-intro__title" }, "\u60F3\u4E70\u70B9\u4EC0\u4E48\uFF1F"),
+      h7(
+        "p",
+        { className: "fshop-home-intro__sub" },
+        "\u5728\u5DE6\u4FA7\u5BF9\u8BDD\u91CC\u63CF\u8FF0\u54C1\u7C7B\u3001\u9884\u7B97\u6216\u7528\u9014\uFF0CAI \u5BFC\u8D2D\u4F1A\u628A\u5546\u54C1\u3001\u6BD4\u4EF7\u548C\u63A8\u8350\u7406\u7531\u653E\u5230\u8FD9\u4E2A\u4FA7\u680F\u3002"
+      ),
+      h7(
+        "div",
+        { className: "fshop-home-chips" },
+        ...PROMPTS.map((prompt, index) => h7("button", {
+          type: "button",
+          key: prompt,
+          className: "fshop-home-chip",
+          disabled: sending !== null,
+          "aria-busy": sending === index,
+          onClick: () => {
+            void sendPrompt(prompt, index);
+          }
+        }, prompt))
+      ),
+      h7("div", { className: "fshop-caption" }, "\u70B9\u4E00\u53E5\u76F4\u63A5\u53D1\u7ED9\u6211\uFF0C\u7ED3\u679C\u4F1A\u51FA\u73B0\u5728\u53F3\u4FA7\u680F\u3002")
+    ),
+    h7(
+      "section",
+      { className: "fshop-home-section" },
+      h7(
+        "div",
+        { className: "fshop-home-section-head" },
+        h7("span", { className: "fshop-home-section-title" }, "\u5DE5\u5177\u53F0")
+      ),
+      h7(
+        "div",
+        { className: "fshop-home-tools" },
+        h7(
+          "button",
+          { type: "button", className: "fshop-home-tool", onClick: () => nav("cart") },
+          h7("span", { className: "fshop-home-tool__label" }, "\u8D2D\u7269\u8F66"),
+          h7("strong", { className: "fshop-home-tool__value" }, cartText),
+          h7("span", { className: "fshop-home-tool__hint" }, "\u67E5\u770B\u5DF2\u9009\u5546\u54C1\u5E76\u7ED3\u7B97")
+        ),
+        h7(
+          "button",
+          {
+            type: "button",
+            className: "fshop-home-tool",
+            onClick: () => open("shop-recommendations", { params: { scope: "all" }, revealIfOpened: true })
+          },
+          h7("span", { className: "fshop-home-tool__label" }, "\u770B\u8FC7\u7684\u5546\u54C1"),
+          h7("strong", { className: "fshop-home-tool__value" }, seenText),
+          h7("span", { className: "fshop-home-tool__hint" }, seenHint)
+        ),
+        h7(
+          "button",
+          { type: "button", className: "fshop-home-tool", onClick: () => nav("orders") },
+          h7("span", { className: "fshop-home-tool__label" }, "\u6211\u7684\u8BA2\u5355"),
+          h7("strong", { className: "fshop-home-tool__value" }, "\u5168\u90E8\u8BA2\u5355"),
+          h7("span", { className: "fshop-home-tool__hint" }, "\u7B5B\u9009\u3001\u7269\u6D41\u4E0E\u552E\u540E")
+        ),
+        h7(
+          "button",
+          { type: "button", className: "fshop-home-tool", onClick: () => nav("address") },
+          h7("span", { className: "fshop-home-tool__label" }, "\u6536\u8D27\u5730\u5740"),
+          h7("strong", { className: "fshop-home-tool__value" }, "\u7BA1\u7406\u5730\u5740"),
+          h7("span", { className: "fshop-home-tool__hint" }, "\u65B0\u589E\u3001\u7F16\u8F91\u3001\u8BBE\u9ED8\u8BA4")
+        ),
+        h7(
+          "button",
+          { type: "button", className: "fshop-home-tool", onClick: () => nav("after-sales") },
+          h7("span", { className: "fshop-home-tool__label" }, "\u552E\u540E\u8BB0\u5F55"),
+          h7("strong", { className: "fshop-home-tool__value" }, "\u9000\u6B3E\u4E0E\u9000\u8D27"),
+          h7("span", { className: "fshop-home-tool__hint" }, "\u67E5\u770B\u8FDB\u5EA6\u4E0E\u51ED\u8BC1")
+        ),
+        h7(
+          "button",
+          { type: "button", className: "fshop-home-tool", onClick: () => nav("me") },
+          h7("span", { className: "fshop-home-tool__label" }, "\u6211\u7684"),
+          h7("strong", { className: "fshop-home-tool__value" }, "\u8D26\u6237\u4E0E\u6388\u6743"),
+          h7("span", { className: "fshop-home-tool__hint" }, "\u8FDE\u63A5\u3001\u53D6\u6D88\u3001\u67E5\u770B\u72B6\u6001")
+        )
+      )
+    ),
+    h7(
+      "div",
+      { className: "fshop-home-quick__row" },
+      h7(Button, {
+        label: "\u67E5\u770B\u672C\u6B21\u63A8\u8350",
+        variant: "primary",
+        onClick: () => open("shop-recommendations", { revealIfOpened: true })
+      })
+    ),
+    note ? h7("div", { className: "fshop-caption" }, note) : null,
+    snapshot.error ? h7("div", { className: "fshop-caption" }, snapshot.error) : null
+  );
+}
+
+// client/me-page.tsx
+var React9 = __toESM(require("react"), 1);
+var h8 = React9.createElement;
 function cliAuthOf(view, snapshot) {
   if (snapshot && snapshot.auth) return snapshot.auth;
   const durable = view && view.commerce ? view.commerce.auth : null;
   return durable ? { url: durable.url || "", userCode: durable.userCode || "", expiresAt: durable.expiresAt || 0 } : null;
 }
 function Advanced(props) {
-  return h6(
+  return h8(
     "div",
     { className: "fshop-advanced" },
-    h6("button", {
+    h8("button", {
       type: "button",
       className: "fshop-advanced__toggle",
       onClick: props.onToggle,
       "aria-expanded": props.open ? "true" : "false"
     }, props.open ? "\u6536\u8D77\u9AD8\u7EA7\u4FE1\u606F" : "\u9AD8\u7EA7\u4FE1\u606F"),
-    props.open ? h6("div", { className: "fshop-advanced__body" }, props.children) : null
+    props.open ? h8("div", { className: "fshop-advanced__body" }, props.children) : null
   );
 }
 function scopeList(value) {
@@ -2229,14 +3170,14 @@ function MePage(props) {
   const a2a = snapshot.a2aAuth || (view && view.commerce ? view.commerce.a2aAuth : null);
   const a2aStatus = a2a ? a2a.status : "signed_out";
   const a2aPendingUrl = a2a && a2a.status === "pending" ? a2a.url : "";
-  const [note, setNote] = React7.useState("");
-  const [busy, setBusy] = React7.useState(false);
-  const [advancedCli, setAdvancedCli] = React7.useState(false);
-  const [advancedA2A, setAdvancedA2A] = React7.useState(false);
-  const [confirmCliReset, setConfirmCliReset] = React7.useState(false);
-  const [confirmA2AReset, setConfirmA2AReset] = React7.useState(false);
-  const loaded = React7.useRef(false);
-  React7.useEffect(() => {
+  const [note, setNote] = React9.useState("");
+  const [busy, setBusy] = React9.useState(false);
+  const [advancedCli, setAdvancedCli] = React9.useState(false);
+  const [advancedA2A, setAdvancedA2A] = React9.useState(false);
+  const [confirmCliReset, setConfirmCliReset] = React9.useState(false);
+  const [confirmA2AReset, setConfirmA2AReset] = React9.useState(false);
+  const loaded = React9.useRef(false);
+  React9.useEffect(() => {
     controller.bind(props.sessionId, 0);
     if (loaded.current || !enabled2) return;
     loaded.current = true;
@@ -2267,7 +3208,7 @@ function MePage(props) {
   const scopeText = state && typeof state.scope === "string" ? scopeList(state.scope) : "";
   const a2aScopeText = a2a ? scopeList(a2a.scopes) : "";
   const a2aExpiry = a2a && Number.isFinite(a2a.expiresAt) && a2a.expiresAt > 0 ? formatExpiry(a2a.expiresAt) : "";
-  const cliAction = authorized ? h6(Button, {
+  const cliAction = authorized ? h8(Button, {
     label: confirmCliReset ? "\u786E\u8BA4\u53D6\u6D88" : "\u53D6\u6D88\u6388\u6743",
     variant: confirmCliReset ? "danger" : "ghost",
     size: "sm",
@@ -2280,7 +3221,7 @@ function MePage(props) {
       setConfirmCliReset(false);
       void run(() => controller.authReset());
     }
-  }) : pending ? h6(Button, {
+  }) : pending ? h8(Button, {
     label: "\u6211\u5DF2\u6388\u6743",
     variant: "primary",
     size: "sm",
@@ -2288,7 +3229,7 @@ function MePage(props) {
     onClick: () => {
       void run(() => controller.authStatus());
     }
-  }) : h6(Button, {
+  }) : h8(Button, {
     label: enabled2 ? "\u53BB\u6388\u6743" : "\u4E0D\u53EF\u7528",
     variant: "primary",
     size: "sm",
@@ -2297,7 +3238,7 @@ function MePage(props) {
       void run(() => controller.authStatus());
     }
   });
-  const a2aAction = a2aStatus === "authorized" ? h6(Button, {
+  const a2aAction = a2aStatus === "authorized" ? h8(Button, {
     label: confirmA2AReset ? "\u786E\u8BA4\u53D6\u6D88" : "\u53D6\u6D88\u6388\u6743",
     variant: confirmA2AReset ? "danger" : "ghost",
     size: "sm",
@@ -2310,7 +3251,7 @@ function MePage(props) {
       setConfirmA2AReset(false);
       void run(() => controller.a2aAuthRevoke());
     }
-  }) : a2aStatus === "pending" ? h6(Button, {
+  }) : a2aStatus === "pending" ? h8(Button, {
     label: "\u6211\u5DF2\u6388\u6743",
     variant: "primary",
     size: "sm",
@@ -2318,7 +3259,7 @@ function MePage(props) {
     onClick: () => {
       void run(() => controller.a2aAuthComplete());
     }
-  }) : h6(Button, {
+  }) : h8(Button, {
     label: enabled2 ? "\u53BB\u6388\u6743" : "\u4E0D\u53EF\u7528",
     variant: "primary",
     size: "sm",
@@ -2328,50 +3269,50 @@ function MePage(props) {
     }
   });
   const pendingUrl = pending && pending.url ? pending.url : "";
-  const openAuth = pendingUrl ? h6(Button, {
+  const openAuth = pendingUrl ? h8(Button, {
     label: "\u6253\u5F00\u6388\u6743\u9875",
     variant: "secondary",
     size: "sm",
     onClick: () => setNote(openExternal(pendingUrl))
   }) : null;
-  const openA2A = a2aPendingUrl ? h6(Button, {
+  const openA2A = a2aPendingUrl ? h8(Button, {
     label: "\u6253\u5F00\u6388\u6743\u9875",
     variant: "secondary",
     size: "sm",
     onClick: () => setNote(openExternal(a2aPendingUrl))
   }) : null;
-  return h6(
+  return h8(
     CardShell,
-    { title: "\u6211\u7684", aside: enabled2 ? null : h6("span", { className: "fshop-caption" }, "\u53EA\u8BFB") },
-    h6(
+    { title: "\u6211\u7684", aside: enabled2 ? null : h8("span", { className: "fshop-caption" }, "\u53EA\u8BFB") },
+    h8(
       Card,
       null,
-      h6(
+      h8(
         "div",
         { className: "fshop-listrow" },
-        h6(
+        h8(
           "div",
           { className: "fshop-listrow__main" },
-          h6("div", { className: "fshop-listrow__title" }, "\u7B5B\u7535\u5546\u57CE\u8D26\u6237"),
-          h6(
+          h8("div", { className: "fshop-listrow__title" }, "\u7B5B\u7535\u5546\u57CE\u8D26\u6237"),
+          h8(
             "div",
             { className: "fshop-listrow__hint" },
             authorized ? "\u6388\u6743\u540E\u53EF\u67E5\u770B\u8D2D\u7269\u8F66\u3001\u8BA2\u5355\u548C\u6536\u8D27\u5730\u5740\uFF0C\u4E0B\u5355\u524D\u4ECD\u4F1A\u5411\u4F60\u786E\u8BA4\u3002" : "\u6388\u6743\u540E\u624D\u80FD\u52A0\u8D2D\u3001\u4E0B\u5355\u548C\u67E5\u770B\u8BA2\u5355\u3002"
           )
         ),
-        h6(Tag, { tone: cliTone }, cliStatusText)
+        h8(Tag, { tone: cliTone }, cliStatusText)
       ),
-      pending ? h6(
+      pending ? h8(
         "div",
         { className: "fshop-caption" },
         pending.userCode ? `\u6388\u6743\u7801 ${pending.userCode}\uFF0C\u5728\u6D4F\u89C8\u5668\u5B8C\u6210\u6388\u6743\u540E\u70B9\u300C\u6211\u5DF2\u6388\u6743\u300D\u3002` : "\u5728\u6D4F\u89C8\u5668\u5B8C\u6210\u6388\u6743\u540E\u70B9\u300C\u6211\u5DF2\u6388\u6743\u300D\u3002"
       ) : null,
-      h6(
+      h8(
         "div",
         { className: "fshop-listrow__actions" },
         openAuth,
         cliAction,
-        authorized ? h6(Button, {
+        authorized ? h8(Button, {
           label: "\u5237\u65B0",
           variant: "ghost",
           size: "sm",
@@ -2381,46 +3322,46 @@ function MePage(props) {
           }
         }) : null
       ),
-      h6(
+      h8(
         Advanced,
         {
           open: advancedCli,
           onToggle: () => setAdvancedCli((value) => !value)
         },
-        h6("div", { className: "fshop-kv" }, h6("span", null, "\u4F1A\u5458\u7F16\u53F7"), h6("strong", null, state && state.memberId ? String(state.memberId) : "\u2014")),
-        h6("div", { className: "fshop-kv" }, h6("span", null, "\u51ED\u636E"), h6("strong", null, state && state.expiresAt ? `${formatExpiry(state.expiresAt)} \u81EA\u52A8\u5237\u65B0` : "\u2014")),
-        h6("div", { className: "fshop-kv" }, h6("span", null, "\u6388\u6743\u8303\u56F4"), h6("strong", null, scopeText || "\u2014")),
-        h6(
+        h8("div", { className: "fshop-kv" }, h8("span", null, "\u4F1A\u5458\u7F16\u53F7"), h8("strong", null, state && state.memberId ? String(state.memberId) : "\u2014")),
+        h8("div", { className: "fshop-kv" }, h8("span", null, "\u51ED\u636E"), h8("strong", null, state && state.expiresAt ? `${formatExpiry(state.expiresAt)} \u81EA\u52A8\u5237\u65B0` : "\u2014")),
+        h8("div", { className: "fshop-kv" }, h8("span", null, "\u6388\u6743\u8303\u56F4"), h8("strong", null, scopeText || "\u2014")),
+        h8(
           "div",
           { className: "fshop-caption" },
           "\u5BA2\u670D\u80FD\u529B\u4E0D\u5728\u4EA4\u6613\u6388\u6743\u8303\u56F4\u5185\uFF0C\u5BA2\u670D\u5165\u53E3\u4F1A\u81EA\u52A8\u4F7F\u7528\u4E0B\u9762\u7684\u670D\u52A1\u6388\u6743\u3002"
         )
       )
     ),
-    h6(
+    h8(
       Card,
       null,
-      h6(
+      h8(
         "div",
         { className: "fshop-listrow" },
-        h6(
+        h8(
           "div",
           { className: "fshop-listrow__main" },
-          h6("div", { className: "fshop-listrow__title" }, "\u5BA2\u670D\u6388\u6743"),
-          h6(
+          h8("div", { className: "fshop-listrow__title" }, "\u5BA2\u670D\u6388\u6743"),
+          h8(
             "div",
             { className: "fshop-listrow__hint" },
             a2aStatus === "authorized" ? "\u6388\u6743\u540E\uFF0C\u8BA2\u5355\u91CC\u7684\u300C\u8054\u7CFB\u5BA2\u670D\u300D\u4F1A\u76F4\u63A5\u8DF3\u5230\u5546\u5BB6\u5BA2\u670D\u3002" : "\u6388\u6743\u540E\u624D\u80FD\u4ECE\u8BA2\u5355\u9875\u8054\u7CFB\u5546\u5BB6\u5BA2\u670D\u3002"
           )
         ),
-        h6(Tag, { tone: a2aTone }, a2aStatusText)
+        h8(Tag, { tone: a2aTone }, a2aStatusText)
       ),
-      h6(
+      h8(
         "div",
         { className: "fshop-listrow__actions" },
         openA2A,
         a2aAction,
-        a2aStatus === "authorized" ? h6(Button, {
+        a2aStatus === "authorized" ? h8(Button, {
           label: "\u5237\u65B0",
           variant: "ghost",
           size: "sm",
@@ -2430,62 +3371,62 @@ function MePage(props) {
           }
         }) : null
       ),
-      h6(
+      h8(
         Advanced,
         {
           open: advancedA2A,
           onToggle: () => setAdvancedA2A((value) => !value)
         },
-        h6("div", { className: "fshop-kv" }, h6("span", null, "\u6388\u6743\u8303\u56F4"), h6("strong", null, a2aScopeText || "\u2014")),
-        h6("div", { className: "fshop-kv" }, h6("span", null, "\u6709\u6548\u671F"), h6("strong", null, a2aExpiry ? `${a2aExpiry} \u5230\u671F` : "\u2014")),
-        h6("div", { className: "fshop-caption" }, "\u4EC5\u5F53\u524D\u5BF9\u8BDD\u6709\u6548\uFF0C\u6362\u4E00\u4E2A\u5BF9\u8BDD\u9700\u8981\u91CD\u65B0\u5F00\u542F\u3002")
+        h8("div", { className: "fshop-kv" }, h8("span", null, "\u6388\u6743\u8303\u56F4"), h8("strong", null, a2aScopeText || "\u2014")),
+        h8("div", { className: "fshop-kv" }, h8("span", null, "\u6709\u6548\u671F"), h8("strong", null, a2aExpiry ? `${a2aExpiry} \u5230\u671F` : "\u2014")),
+        h8("div", { className: "fshop-caption" }, "\u4EC5\u5F53\u524D\u5BF9\u8BDD\u6709\u6548\uFF0C\u6362\u4E00\u4E2A\u5BF9\u8BDD\u9700\u8981\u91CD\u65B0\u5F00\u542F\u3002")
       )
     ),
-    h6(
+    h8(
       Card,
       { tone: "soft" },
-      h6(
+      h8(
         "button",
         {
           type: "button",
           className: "fshop-listrow fshop-listrow--link",
           onClick: () => open("shop-address", { revealIfOpened: true })
         },
-        h6(
+        h8(
           "div",
           { className: "fshop-listrow__main" },
-          h6("div", { className: "fshop-listrow__title" }, "\u6536\u8D27\u5730\u5740"),
-          h6("div", { className: "fshop-listrow__hint" }, "\u7BA1\u7406\u9ED8\u8BA4\u5730\u5740\u4E0E\u672C\u6B21\u7ED3\u7B97\u5730\u5740")
+          h8("div", { className: "fshop-listrow__title" }, "\u6536\u8D27\u5730\u5740"),
+          h8("div", { className: "fshop-listrow__hint" }, "\u7BA1\u7406\u9ED8\u8BA4\u5730\u5740\u4E0E\u672C\u6B21\u7ED3\u7B97\u5730\u5740")
         ),
-        h6("span", { className: "fshop-chevron", "aria-hidden": "true" }, "\u203A")
+        h8("span", { className: "fshop-chevron", "aria-hidden": "true" }, "\u203A")
       ),
-      h6("div", { className: "fshop-divider" }),
-      h6(
+      h8("div", { className: "fshop-divider" }),
+      h8(
         "button",
         {
           type: "button",
           className: "fshop-listrow fshop-listrow--link",
           onClick: () => open("shop-after-sales", { revealIfOpened: true })
         },
-        h6(
+        h8(
           "div",
           { className: "fshop-listrow__main" },
-          h6("div", { className: "fshop-listrow__title" }, "\u552E\u540E\u8BB0\u5F55"),
-          h6("div", { className: "fshop-listrow__hint" }, "\u67E5\u770B\u9000\u6B3E\u3001\u9000\u8D27\u4E0E\u7269\u6D41\u8FDB\u5EA6")
+          h8("div", { className: "fshop-listrow__title" }, "\u552E\u540E\u8BB0\u5F55"),
+          h8("div", { className: "fshop-listrow__hint" }, "\u67E5\u770B\u9000\u6B3E\u3001\u9000\u8D27\u4E0E\u7269\u6D41\u8FDB\u5EA6")
         ),
-        h6("span", { className: "fshop-chevron", "aria-hidden": "true" }, "\u203A")
+        h8("span", { className: "fshop-chevron", "aria-hidden": "true" }, "\u203A")
       )
     ),
-    note ? h6(Notice, { tone: "info" }, note) : null,
-    snapshot.error ? h6(Notice, { tone: "error" }, snapshot.error) : null
+    note ? h8(Notice, { tone: "info" }, note) : null,
+    snapshot.error ? h8(Notice, { tone: "error" }, snapshot.error) : null
   );
 }
 
 // client/recommendations.tsx
-var React9 = __toESM(require("react"), 1);
+var React11 = __toESM(require("react"), 1);
 
 // client/product-cards.tsx
-var React8 = __toESM(require("react"), 1);
+var React10 = __toESM(require("react"), 1);
 
 // client/product-card-format.js
 function moneyValue(value) {
@@ -2535,7 +3476,7 @@ function savingPercent(saving, comparison) {
 }
 
 // client/product-cards.tsx
-var h7 = React8.createElement;
+var h9 = React10.createElement;
 var COMPARISON_FRESH_MS = 30 * 24 * 60 * 60 * 1e3;
 function compare(product) {
   const advantage = product.advantage;
@@ -2575,29 +3516,32 @@ function FmProductCard(props) {
   const product = props.product;
   const cmp = compare(product);
   const price = priceParts(product.price);
-  const unitPrice = unitPriceText(product.price, product.spec) || unitPriceText(product.price, product.overview || product.title);
+  const unitPrice = product.unitPrice || unitPriceText(product.price, product.spec) || unitPriceText(product.price, product.overview || product.title);
   const stockLow = /紧张|少量/.test(product.availability || "");
   const spec = typeof product.spec === "string" && product.spec && product.spec !== "\u9ED8\u8BA4" ? product.spec : "";
   const match = matchPercentOf(product);
-  const keyParams = [
+  const hitTags = Array.isArray(product.hitTags) ? product.hitTags.filter((value) => typeof value === "string" && value.trim()).slice(0, 6) : [];
+  const keyParams = (Array.isArray(product.keyParams3) && product.keyParams3.length ? product.keyParams3 : [
     ...Array.isArray(product.keyParams) ? product.keyParams : [],
     ...Array.isArray(product.dimensions) ? product.dimensions : []
-  ].filter((value) => typeof value === "string" && value).slice(0, 3);
+  ]).filter((value) => typeof value === "string" && value).slice(0, 3);
   const caveat = typeof product.caveat === "string" ? product.caveat.trim() : "";
-  return h7(
+  const priceSamples = Array.isArray(product.priceSamples) ? product.priceSamples : [];
+  return h9(
     "article",
     { className: `fm-card${props.primary ? " is-primary" : ""}` },
-    h7(
+    h9(
       "div",
       { className: "fm-badges" },
-      props.showRank === false ? null : h7("span", { className: "fm-rank" }, `${product.rank}${props.primary ? " \xB7 \u9996\u9009" : ""}`),
-      match ? h7("span", { className: "fm-score" }, `\u5339\u914D ${match}%`) : null,
-      product.availability ? h7("span", { className: `fm-stock${stockLow ? " low" : ""}` }, product.availability) : null
+      props.showRank === false ? null : h9("span", { className: "fm-rank" }, `${product.rank}${props.primary ? " \xB7 \u9996\u9009" : ""}`),
+      match !== null ? h9("span", { className: "fshop-match-pill" }, `\u5339\u914D ${match}%`) : null,
+      ...hitTags.map((tag) => h9("span", { key: tag, className: "fshop-hit-tag" }, tag.startsWith("\u2713") ? tag : `\u2713 ${tag}`)),
+      product.availability ? h9("span", { className: `fm-stock${stockLow ? " low" : ""}` }, product.availability) : null
     ),
-    h7(
+    h9(
       "div",
       { className: "fm-body" },
-      product.thumbnail ? h7(
+      product.thumbnail ? h9(
         "button",
         {
           type: "button",
@@ -2605,56 +3549,61 @@ function FmProductCard(props) {
           onClick: () => props.onDetail(product),
           "aria-label": `\u67E5\u770B ${product.title} \u8BE6\u60C5`
         },
-        h7("img", { src: product.thumbnail, alt: product.title, className: "fshop-fm-thumb-img", loading: "lazy" })
+        h9("img", { src: product.thumbnail, alt: product.title, className: "fshop-fm-thumb-img", loading: "lazy" })
       ) : null,
-      h7(
+      h9(
         "div",
         { className: "fm-meta" },
-        h7(
+        h9(
           "h3",
           { className: "fm-title" },
-          h7("button", {
+          h9("button", {
             type: "button",
             className: "fm-title__btn",
             onClick: () => props.onDetail(product)
           }, product.title)
         ),
-        spec ? h7("div", { className: "fm-spec-line" }, spec) : null,
-        keyParams.length ? h7("div", { className: "fm-chips" }, ...keyParams.map((value) => h7("span", { className: "fm-chip", key: value }, value))) : null,
-        h7(
+        spec ? h9("div", { className: "fm-spec-line" }, spec) : null,
+        keyParams.length ? h9("div", { className: "fm-chips" }, ...keyParams.map((value) => h9("span", { className: "fm-chip", key: value }, value))) : null,
+        h9(
           "div",
           { className: "fm-price-line" },
-          price ? h7("span", { className: "fm-price" }, h7("small", null, "\xA5"), price.amount) : h7("span", { className: "fm-price" }, "\u4EF7\u683C\u5F85\u786E\u8BA4"),
-          product.originalPrice ? h7("span", { className: "fm-origin" }, product.originalPrice) : null,
-          unitPrice ? h7("span", { className: "fm-unit" }, `\u6298\u5408 ${unitPrice}`) : null
+          price ? h9("span", { className: "fm-price" }, h9("small", null, "\xA5"), price.amount) : h9("span", { className: "fm-price" }, "\u4EF7\u683C\u5F85\u786E\u8BA4"),
+          product.originalPrice ? h9("span", { className: "fm-origin" }, product.originalPrice) : null,
+          unitPrice ? h9("span", { className: "fm-unit" }, unitPrice.startsWith("\u6298\u5408") ? unitPrice : `\u6298\u5408 ${unitPrice}`) : null
         )
       )
     ),
-    product.reason ? h7(
+    product.reason ? h9(
       "div",
       { className: "fm-reason" },
-      h7("strong", null, "\u63A8\u8350\u4E0E\u6CE8\u610F\uFF1A"),
-      product.reason,
-      caveat ? h7("span", { className: "limit" }, `\uFF1B\u6CE8\u610F\uFF1A${caveat}`) : null
+      h9("strong", null, "\u63A8\u8350\u4E0E\u6CE8\u610F\uFF1A"),
+      renderWithCitations(product.reason)
     ) : null,
-    cmp.platform || cmp.reference || cmp.saving || cmp.sourceUrl ? h7(
+    caveat ? h9(
+      "div",
+      { className: "fshop-caveat-bar" },
+      h9("strong", null, "\u907F\u5751\u63D0\u9192\uFF1A"),
+      renderWithCitations(caveat)
+    ) : null,
+    priceSamples.length ? h9(PriceSamplesBox, { samples: priceSamples }) : cmp.platform || cmp.reference || cmp.saving || cmp.sourceUrl ? h9(
       "div",
       { className: "fm-cmp-box" },
-      h7(
+      h9(
         "div",
         { className: "fm-cmp-hd" },
-        h7("span", null, cmp.comparedAt ? `\u6BD4\u4EF7\uFF08${cmp.comparedAt.slice(5, 10)} \u91C7\u96C6\uFF09` : "\u6BD4\u4EF7"),
-        h7("span", null, "\u5F53\u524D\u89C4\u683C")
+        h9("span", null, cmp.comparedAt ? `\u6BD4\u4EF7\uFF08${cmp.comparedAt.slice(5, 10)} \u91C7\u96C6\uFF09` : "\u6BD4\u4EF7"),
+        h9("span", null, "\u5F53\u524D\u89C4\u683C")
       ),
-      h7(
+      h9(
         "div",
         { className: "fm-cmp-row" },
-        cmp.platform ? h7("span", { className: "fm-cmp-platform" }, cmp.platform) : null,
-        cmp.reference ? h7("span", null, `\u53C2\u8003\u4EF7 ${cmp.reference}`) : null,
-        cmp.saving ? h7("span", { className: "fm-save" }, `\u7701 ${cmp.saving}`) : null,
-        cmp.percent ? h7("span", { className: "fm-save-pct" }, `(${cmp.percent})`) : null,
-        cmp.historical ? h7("span", { className: "fm-trust" }, "\u5386\u53F2\u62A5\u4EF7") : null,
-        cmp.sourceUrl ? h7("button", {
+        cmp.platform ? h9("span", { className: "fm-cmp-platform" }, cmp.platform) : null,
+        cmp.reference ? h9("span", null, `\u53C2\u8003\u4EF7 ${cmp.reference}`) : null,
+        cmp.saving ? h9("span", { className: "fm-save" }, `\u7701 ${cmp.saving}`) : null,
+        cmp.percent ? h9("span", { className: "fm-save-pct" }, `(${cmp.percent})`) : null,
+        cmp.historical ? h9("span", { className: "fm-trust" }, "\u5386\u53F2\u62A5\u4EF7") : null,
+        cmp.sourceUrl ? h9("button", {
           type: "button",
           className: "fm-src",
           onClick: () => {
@@ -2663,29 +3612,29 @@ function FmProductCard(props) {
         }, "\u6765\u6E90 \u2197") : null
       )
     ) : null,
-    h7(
+    h9(
       "div",
       { className: "fm-footer" },
-      h7("div", { className: "fm-trust-line" }, "\u5BA2\u89C2\u6392\u5E8F \xB7 \u65E0\u7ADE\u4EF7 \xB7 \u4EF7\u683C\u4E0E\u5E93\u5B58\u4EE5\u7ED3\u7B97\u4E3A\u51C6"),
-      h7(
+      h9("div", { className: "fm-trust-line" }, "\u5BA2\u89C2\u6392\u5E8F \xB7 \u65E0\u7ADE\u4EF7 \xB7 \u4EF7\u683C\u4E0E\u5E93\u5B58\u4EE5\u7ED3\u7B97\u4E3A\u51C6"),
+      h9(
         "div",
         { className: "fm-btns" },
-        h7("button", {
+        h9("button", {
           type: "button",
           className: "fm-btn fm-btn-sub",
           onClick: () => props.onDetail(product)
         }, "\u8BE6\u60C5"),
-        props.onOpenPage ? h7("button", {
+        props.onOpenPage ? h9("button", {
           type: "button",
           className: "fm-btn fm-btn-sub",
           onClick: () => props.onOpenPage && props.onOpenPage(product)
         }, "\u67E5\u770B\u5546\u54C1\u9875 \u2197") : null,
-        h7("button", {
+        h9("button", {
           type: "button",
           className: "fm-btn fm-btn-soft",
           onClick: () => props.onAdd && props.onAdd(product)
         }, "\u52A0\u5165\u8D2D\u7269\u8F66"),
-        h7("button", {
+        h9("button", {
           type: "button",
           className: "fm-btn fm-btn-main",
           onClick: () => props.onBuy && props.onBuy(product)
@@ -2696,8 +3645,9 @@ function FmProductCard(props) {
 }
 
 // client/recommendations.tsx
-var h8 = React9.createElement;
+var h10 = React11.createElement;
 var readView = readShopView;
+var lastHistTabBySession = /* @__PURE__ */ new Map();
 function latestRecommendTurn(view) {
   for (const turn of sortedTurns(view)) {
     if (turn.mode === "detail") continue;
@@ -2712,18 +3662,30 @@ function RecommendationsPage(props) {
   const turn = latestRecommendTurn(view);
   const params = props.params && typeof props.params === "object" ? props.params : {};
   const scopeAll = params.scope === "all";
-  const [query, setQuery] = React9.useState("");
+  const sessionKey = props.sessionId || "default";
+  const [query, setQuery] = React11.useState("");
+  const [histTab, setHistTabState] = React11.useState(
+    () => lastHistTabBySession.get(sessionKey) || "products"
+  );
+  const setHistTab = (next) => {
+    lastHistTabBySession.set(sessionKey, next);
+    setHistTabState(next);
+  };
   const stale2 = Boolean(!scopeAll && newest && turn && newest.turn !== turn.turn);
   const seenAll = scopeAll ? collectSeenProducts(turns) : [];
+  const compareHistory = scopeAll ? collectCompareTurns(view) : [];
+  const analysisHistory = scopeAll ? collectAnalysisTurns(view) : [];
+  const hasExtraHistory = scopeAll && (compareHistory.length > 0 || analysisHistory.length > 0);
+  const activeHistTab = !scopeAll ? "products" : histTab === "compare" && !compareHistory.length || histTab === "analysis" && !analysisHistory.length ? "products" : histTab;
   const products = scopeAll ? filterSeenProducts(seenAll, query) : turn && Array.isArray(turn.products) ? turn.products : [];
   const controller = controllerFor(props.sessionId);
   const snapshot = useShopSnapshot(controller);
   const enabled2 = commandsEnabled(view);
   const rev = commerceRev(view);
   const cart = snapshot.cart || commerceCart(view);
-  const pendingRef = React9.useRef("");
-  const [note, setNote] = React9.useState("");
-  React9.useEffect(() => {
+  const pendingRef = React11.useRef("");
+  const [note, setNote] = React11.useState("");
+  React11.useEffect(() => {
     controller.bind(props.sessionId, rev);
   }, [props.sessionId, rev]);
   const open = props.openTab || openSidebarTab;
@@ -2767,12 +3729,12 @@ function RecommendationsPage(props) {
     }
     requestConfirm({
       title: "\u52A0\u8D2D\u786E\u8BA4",
-      message: h8(
+      message: h10(
         "div",
         { className: "fshop-stack fshop-stack--tight" },
-        h8("div", null, item.title),
-        h8("div", { className: "fshop-caption" }, [item.spec, item.price].filter(Boolean).join(" \xB7 ") || ""),
-        h8("div", { className: "fshop-caption" }, "\u51C6\u5907\u5C06\u8FD9\u4EF6\u5546\u54C1\u52A0\u5165\u300C\u8D2D\u7269\u8F66\u300D\uFF0C\u8BF7\u786E\u8BA4\u3002")
+        h10("div", null, item.title),
+        h10("div", { className: "fshop-caption" }, [item.spec, item.price].filter(Boolean).join(" \xB7 ") || ""),
+        h10("div", { className: "fshop-caption" }, "\u51C6\u5907\u5C06\u8FD9\u4EF6\u5546\u54C1\u52A0\u5165\u300C\u8D2D\u7269\u8F66\u300D\uFF0C\u8BF7\u786E\u8BA4\u3002")
       ),
       confirmLabel: "\u786E\u8BA4\u52A0\u5165\u8D2D\u7269\u8F66",
       onConfirm: async () => {
@@ -2811,12 +3773,12 @@ function RecommendationsPage(props) {
     }
     requestConfirm({
       title: "\u7ACB\u5373\u8D2D\u4E70",
-      message: h8(
+      message: h10(
         "div",
         { className: "fshop-stack fshop-stack--tight" },
-        h8("div", null, item.title),
-        h8("div", { className: "fshop-caption" }, [item.spec, item.price].filter(Boolean).join(" \xB7 ") || ""),
-        h8("div", { className: "fshop-caption" }, "\u4E0B\u4E00\u6B65\u8FDB\u5165\u7ED3\u7B97\u786E\u8BA4\uFF0C\u786E\u8BA4\u5730\u5740\u548C\u91D1\u989D\u540E\u624D\u751F\u6210\u8BA2\u5355\u3002")
+        h10("div", null, item.title),
+        h10("div", { className: "fshop-caption" }, [item.spec, item.price].filter(Boolean).join(" \xB7 ") || ""),
+        h10("div", { className: "fshop-caption" }, "\u4E0B\u4E00\u6B65\u8FDB\u5165\u7ED3\u7B97\u786E\u8BA4\uFF0C\u786E\u8BA4\u5730\u5740\u548C\u91D1\u989D\u540E\u624D\u751F\u6210\u8BA2\u5355\u3002")
       ),
       confirmLabel: "\u786E\u8BA4\u7ACB\u5373\u8D2D\u4E70",
       onConfirm: async () => {
@@ -2831,7 +3793,7 @@ function RecommendationsPage(props) {
       }
     });
   };
-  React9.useEffect(() => {
+  React11.useEffect(() => {
     const pending = params.pending;
     if (scopeAll) return;
     if (!pending || typeof pending !== "object" || !products.length) return;
@@ -2844,24 +3806,49 @@ function RecommendationsPage(props) {
     if (type === "add") addItem(target);
     if (type === "buy") buyItem(target);
   }, [params.pending, products.length, scopeAll]);
-  if (!products.length && !(scopeAll && seenAll.length)) {
-    return h8(
+  if (!products.length && !(scopeAll && (seenAll.length || compareHistory.length || analysisHistory.length))) {
+    return h10(
       CardShell,
-      { title: scopeAll ? "\u770B\u8FC7\u7684\u5546\u54C1" : "\u63A8\u8350\u7ED3\u679C" },
-      h8(Empty, {
-        title: scopeAll ? "\u8FD9\u4E2A\u5BF9\u8BDD\u91CC\u8FD8\u6CA1\u6709\u51FA\u73B0\u8FC7\u7684\u5546\u54C1" : "\u5F53\u524D\u8F6E\u6B21\u6CA1\u6709\u53EF\u5C55\u793A\u7684\u5546\u54C1",
-        hint: scopeAll ? "\u5728\u5DE6\u4FA7\u63D0\u95EE\u540E\uFF0CAI \u63A8\u8350/\u5BF9\u6BD4/\u8BE6\u7EC6\u4ECB\u7ECD\u8FC7\u7684\u5546\u54C1\u90FD\u4F1A\u6C47\u603B\u5230\u8FD9\u91CC\u3002" : "\u5728\u5BF9\u8BDD\u91CC\u63CF\u8FF0\u9700\u6C42\u540E\uFF0CAI \u5BFC\u8D2D\u7ED9\u51FA\u7684\u5546\u54C1\u4F1A\u4EE5\u5361\u7247\u5217\u8868\u5C55\u793A\uFF1B\u6F84\u6E05\u63D0\u95EE\u6216\u5065\u5EB7\u62E6\u622A\u8F6E\u6B21\u4E0D\u5C55\u793A\u65E7\u5361\u7247\u3002",
-        action: h8(Button, { label: "\u56DE\u9996\u9875", variant: "secondary", onClick: gotoHome })
+      { title: scopeAll ? "\u5386\u53F2\u770B\u8FC7\u7684\u5185\u5BB9" : "\u63A8\u8350\u7ED3\u679C" },
+      h10(Empty, {
+        title: scopeAll ? "\u8FD9\u4E2A\u5BF9\u8BDD\u91CC\u8FD8\u6CA1\u6709\u770B\u8FC7\u7684\u5185\u5BB9" : "\u5F53\u524D\u8F6E\u6B21\u6CA1\u6709\u53EF\u5C55\u793A\u7684\u5546\u54C1",
+        hint: scopeAll ? "\u5728\u5DE6\u4FA7\u63D0\u95EE\u540E\uFF0CAI \u63A8\u8350\u7684\u5546\u54C1\u3001\u5E76\u6392\u5BF9\u6BD4\u4E0E\u53E3\u7891\u8C03\u7814\u90FD\u4F1A\u6C47\u603B\u5230\u8FD9\u91CC\u3002" : "\u5728\u5BF9\u8BDD\u91CC\u63CF\u8FF0\u9700\u6C42\u540E\uFF0CAI \u5BFC\u8D2D\u7ED9\u51FA\u7684\u5546\u54C1\u4F1A\u4EE5\u5361\u7247\u5217\u8868\u5C55\u793A\uFF1B\u6F84\u6E05\u63D0\u95EE\u6216\u5065\u5EB7\u62E6\u622A\u8F6E\u6B21\u4E0D\u5C55\u793A\u65E7\u5361\u7247\u3002",
+        action: h10(Button, { label: "\u56DE\u9996\u9875", variant: "secondary", onClick: gotoHome })
       })
     );
   }
-  return h8(
+  return h10(
     CardShell,
     {
-      title: scopeAll ? `\u770B\u8FC7\u7684\u5546\u54C1\uFF08\u5171 ${seenAll.length} \u4EF6\uFF09` : `\u63A8\u8350\u7ED3\u679C\uFF08\u5171 ${products.length} \u6B3E\uFF09`,
+      title: scopeAll ? hasExtraHistory ? "\u5386\u53F2\u770B\u8FC7\u7684\u5185\u5BB9" : `\u770B\u8FC7\u7684\u5546\u54C1\uFF08\u5171 ${seenAll.length} \u4EF6\uFF09` : `\u63A8\u8350\u7ED3\u679C\uFF08\u5171 ${products.length} \u6B3E\uFF09`,
       nav: []
     },
-    scopeAll ? h8("input", {
+    hasExtraHistory ? h10(
+      "div",
+      { className: "fshop-hist-tabs", role: "tablist", "aria-label": "\u5386\u53F2\u5185\u5BB9\u5206\u7C7B" },
+      h10("button", {
+        type: "button",
+        role: "tab",
+        "aria-selected": activeHistTab === "products",
+        className: `fshop-hist-tab${activeHistTab === "products" ? " is-active" : ""}`,
+        onClick: () => setHistTab("products")
+      }, `\u5546\u54C1 (${seenAll.length})`),
+      compareHistory.length ? h10("button", {
+        type: "button",
+        role: "tab",
+        "aria-selected": activeHistTab === "compare",
+        className: `fshop-hist-tab${activeHistTab === "compare" ? " is-active" : ""}`,
+        onClick: () => setHistTab("compare")
+      }, `\u5546\u54C1\u5BF9\u6BD4 (${compareHistory.length})`) : null,
+      analysisHistory.length ? h10("button", {
+        type: "button",
+        role: "tab",
+        "aria-selected": activeHistTab === "analysis",
+        className: `fshop-hist-tab${activeHistTab === "analysis" ? " is-active" : ""}`,
+        onClick: () => setHistTab("analysis")
+      }, `\u53E3\u7891\u8C03\u7814 (${analysisHistory.length})`) : null
+    ) : null,
+    scopeAll && activeHistTab === "products" ? h10("input", {
       type: "search",
       className: "fshop-search",
       placeholder: "\u641C\u7D22\u5546\u54C1\u540D / \u54C1\u724C / \u89C4\u683C",
@@ -2869,16 +3856,70 @@ function RecommendationsPage(props) {
       onChange: (event) => setQuery(event && event.target ? event.target.value : ""),
       "aria-label": "\u641C\u7D22\u770B\u8FC7\u7684\u5546\u54C1"
     }) : null,
-    stale2 ? h8(Notice, { tone: "info" }, "\u6700\u8FD1\u4E00\u8F6E\u5BF9\u8BDD\u6CA1\u6709\u8FD4\u56DE\u5546\u54C1\u5361\uFF0C\u4E0B\u9762\u5C55\u793A\u7684\u662F\u4E0A\u4E00\u6B21\u7684\u63A8\u8350\u7ED3\u679C\u3002") : null,
-    scopeAll && !products.length ? h8(Empty, {
+    stale2 ? h10(Notice, { tone: "info" }, "\u6700\u8FD1\u4E00\u8F6E\u5BF9\u8BDD\u6CA1\u6709\u8FD4\u56DE\u5546\u54C1\u5361\uFF0C\u4E0B\u9762\u5C55\u793A\u7684\u662F\u4E0A\u4E00\u6B21\u7684\u63A8\u8350\u7ED3\u679C\u3002") : null,
+    scopeAll && activeHistTab === "compare" ? h10(
+      "div",
+      { className: "fshop-stack fshop-stack--tight" },
+      ...compareHistory.map((entry, idx) => h10(
+        "button",
+        {
+          key: entry.turn,
+          type: "button",
+          className: "fshop-hist-card",
+          onClick: () => open("shop-compare", { params: { turn: entry.turn }, revealIfOpened: true })
+        },
+        h10(
+          "div",
+          { className: "fshop-row--between" },
+          h10("span", { className: "fshop-match-pill" }, idx === 0 ? "\u6700\u65B0\u5BF9\u6BD4" : `\u7B2C ${entry.turn} \u8F6E\u5BF9\u6BD4`),
+          h10("span", { className: "fshop-caption" }, `\u5171 ${entry.card.items.length} \u6B3E \xB7 \u67E5\u770B\u5BF9\u6BD4 \u203A`)
+        ),
+        h10(
+          "div",
+          { className: "fshop-hist-card__title" },
+          entry.card.items.map((it) => it.title).join(" vs ")
+        ),
+        h10(
+          "div",
+          { className: "fshop-caption" },
+          entry.card.items.map((it) => `${it.price || "\u4EF7\u683C\u5F85\u786E\u8BA4"}${typeof it.matchPercent === "number" ? ` \xB7 \u5339\u914D ${it.matchPercent}%` : ""}`).join(" \uFF5C ")
+        )
+      ))
+    ) : null,
+    scopeAll && activeHistTab === "analysis" ? h10(
+      "div",
+      { className: "fshop-stack fshop-stack--tight" },
+      ...analysisHistory.map((entry, idx) => h10(
+        "button",
+        {
+          key: entry.turn,
+          type: "button",
+          className: "fshop-hist-card",
+          onClick: () => open("shop-analysis", { params: { turn: entry.turn }, revealIfOpened: true })
+        },
+        h10(
+          "div",
+          { className: "fshop-row--between" },
+          h10(
+            "span",
+            { className: entry.card.mode === "in_stock" ? "fshop-hit-tag" : "fshop-match-pill" },
+            entry.card.mode === "in_stock" ? "\u5728\u552E\u6DF1\u5EA6\u5206\u6790" : "\u7AD9\u5916\u53E3\u7891\u8C03\u7814"
+          ),
+          h10("span", { className: "fshop-caption" }, idx === 0 ? "\u6700\u65B0 \xB7 \u67E5\u770B\u62A5\u544A \u203A" : `\u7B2C ${entry.turn} \u8F6E \xB7 \u67E5\u770B\u62A5\u544A \u203A`)
+        ),
+        h10("div", { className: "fshop-hist-card__title" }, entry.card.title),
+        h10("div", { className: "fshop-caption" }, entry.card.summary)
+      ))
+    ) : null,
+    activeHistTab === "products" && scopeAll && !products.length ? h10(Empty, {
       title: "\u6CA1\u6709\u5339\u914D\u7684\u5546\u54C1",
       hint: `\u6CA1\u627E\u5230\u5305\u542B\u300C${String(query).trim()}\u300D\u7684\u5546\u54C1\uFF0C\u6362\u4E2A\u5173\u952E\u8BCD\u6216\u6E05\u7A7A\u641C\u7D22\u3002`,
-      action: h8(Button, { label: "\u6E05\u7A7A\u641C\u7D22", variant: "secondary", onClick: () => setQuery("") })
+      action: h10(Button, { label: "\u6E05\u7A7A\u641C\u7D22", variant: "secondary", onClick: () => setQuery("") })
     }) : null,
-    h8(
+    activeHistTab === "products" ? h10(
       "div",
       { className: "fm-cards" },
-      ...products.map((item, index) => h8(FmProductCard, {
+      ...products.map((item, index) => h10(FmProductCard, {
         key: item.id || `${index}`,
         product: item,
         primary: index === 0 && !scopeAll,
@@ -2888,18 +3929,18 @@ function RecommendationsPage(props) {
         onBuy: buyItem,
         onOpenPage: openPage
       }))
-    ),
-    note ? h8(Notice, { tone: "info" }, note) : null,
-    snapshot.error ? h8(Notice, { tone: "error" }, snapshot.error) : null,
-    snapshot.auth ? h8(
+    ) : null,
+    note ? h10(Notice, { tone: "info" }, note) : null,
+    snapshot.error ? h10(Notice, { tone: "error" }, snapshot.error) : null,
+    snapshot.auth ? h10(
       "div",
       { className: "fm-card" },
-      h8("div", { className: "fm-rank" }, "\u9700\u8981\u5148\u5B8C\u6210\u7B5B\u7535\u5546\u57CE\u6388\u6743"),
-      h8("div", { className: "fshop-caption" }, [snapshot.auth.userCode, formatExpiry(snapshot.auth.expiresAt)].filter(Boolean).join(" \xB7 ") || "\u6253\u5F00\u6388\u6743\u9875\u5B8C\u6210\u767B\u5F55\u540E\u518D\u64CD\u4F5C\u3002"),
-      h8(
+      h10("div", { className: "fm-rank" }, "\u9700\u8981\u5148\u5B8C\u6210\u7B5B\u7535\u5546\u57CE\u6388\u6743"),
+      h10("div", { className: "fshop-caption" }, [snapshot.auth.userCode, formatExpiry(snapshot.auth.expiresAt)].filter(Boolean).join(" \xB7 ") || "\u6253\u5F00\u6388\u6743\u9875\u5B8C\u6210\u767B\u5F55\u540E\u518D\u64CD\u4F5C\u3002"),
+      h10(
         "div",
         { className: "fm-btns" },
-        h8("button", {
+        h10("button", {
           type: "button",
           className: "fm-btn fm-btn-main",
           onClick: () => {
@@ -2907,7 +3948,7 @@ function RecommendationsPage(props) {
             if (outcome) setNote(outcome);
           }
         }, "\u6253\u5F00\u6388\u6743\u9875"),
-        h8("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => {
+        h10("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => {
           void controller.authStatus();
         } }, "\u6211\u5DF2\u6388\u6743")
       )
@@ -2916,7 +3957,7 @@ function RecommendationsPage(props) {
 }
 
 // client/service-card.tsx
-var React11 = __toESM(require("react"), 1);
+var React13 = __toESM(require("react"), 1);
 
 // client/shared/customer-gate.ts
 async function ensureCustomerServiceGrant(controller) {
@@ -2983,13 +4024,13 @@ function resetCustomerServicePrefetchForTests() {
 }
 
 // client/shared/page.tsx
-var React10 = __toESM(require("react"), 1);
-var h9 = React10.createElement;
+var React12 = __toESM(require("react"), 1);
+var h11 = React12.createElement;
 function PageShell(props) {
-  return h9(
+  return h11(
     "div",
     { className: "fshop-page" },
-    h9("div", { className: "fshop-scroll" }, props.children),
+    h11("div", { className: "fshop-scroll" }, props.children),
     props.footer || null
   );
 }
@@ -3010,7 +4051,7 @@ function isZeroMoney(value) {
 }
 
 // client/service-card.tsx
-var h10 = React11.createElement;
+var h12 = React13.createElement;
 var readView2 = readShopView;
 var TABS = [
   { key: "logistics", label: "\u8BA2\u5355\u7269\u6D41\u5361" },
@@ -3031,7 +4072,7 @@ function ServiceCardPage(props) {
   const params = readParams(props);
   const orderSn = typeof params.orderSn === "string" ? params.orderSn : "";
   const initialTab = typeof params.tab === "string" ? params.tab : "logistics";
-  const [tab, setTab] = React11.useState(TABS.some((item) => item.key === initialTab) ? initialTab : "logistics");
+  const [tab, setTab] = React13.useState(TABS.some((item) => item.key === initialTab) ? initialTab : "logistics");
   const controller = controllerFor(props.sessionId);
   const snapshot = useShopSnapshot(controller);
   const enabled2 = commandsEnabled(view);
@@ -3043,13 +4084,13 @@ function ServiceCardPage(props) {
   const packages = service.logistics && service.logistics.orderSn === orderSn && service.logistics.result && Array.isArray(service.logistics.result.packages) ? service.logistics.result.packages : [];
   const afterSales = service.afterSales && service.afterSales.orderSn === orderSn && Array.isArray(service.afterSales.afterSales) ? service.afterSales.afterSales : [];
   const afterSaleDetail = service.afterSale && service.afterSale.afterSale ? service.afterSale.afterSale : null;
-  const [note, setNote] = React11.useState("");
-  const [customerState, setCustomerState] = React11.useState({});
-  const loaded = React11.useRef({ order: "", logistics: "", afterSales: "" });
-  React11.useEffect(() => {
+  const [note, setNote] = React13.useState("");
+  const [customerState, setCustomerState] = React13.useState({});
+  const loaded = React13.useRef({ order: "", logistics: "", afterSales: "" });
+  React13.useEffect(() => {
     controller.bind(props.sessionId, rev);
   }, [props.sessionId, rev]);
-  React11.useEffect(() => {
+  React13.useEffect(() => {
     if (orderSn && !order && loaded.current.order !== orderSn && enabled2 && snapshot.pending.length === 0) {
       loaded.current.order = orderSn;
       void controller.orderGet(orderSn).then((outcome) => {
@@ -3057,7 +4098,7 @@ function ServiceCardPage(props) {
       });
     }
   }, [orderSn, order, enabled2, snapshot.pending.length]);
-  React11.useEffect(() => {
+  React13.useEffect(() => {
     if (tab !== "logistics" || !enabled2 || !orderSn) return;
     if (loaded.current.logistics === orderSn || service.logistics && service.logistics.orderSn === orderSn) return;
     loaded.current.logistics = orderSn;
@@ -3065,7 +4106,7 @@ function ServiceCardPage(props) {
       if (!outcome || outcome.busy || outcome.ok === false) loaded.current.logistics = "";
     });
   }, [tab, orderSn, enabled2, service.logistics]);
-  React11.useEffect(() => {
+  React13.useEffect(() => {
     if (tab !== "after_sale" || !enabled2 || !orderSn) return;
     if (loaded.current.afterSales === orderSn || service.afterSales && service.afterSales.orderSn === orderSn) return;
     loaded.current.afterSales = orderSn;
@@ -3111,155 +4152,155 @@ function ServiceCardPage(props) {
   const nav = [
     ...TABS.map((item) => ({ label: item.label, active: tab === item.key, onClick: () => setTab(item.key) }))
   ];
-  const packagesBlock = packages.length ? h10("div", null, ...packages.map((pkg, index) => {
+  const packagesBlock = packages.length ? h12("div", null, ...packages.map((pkg, index) => {
     const traces = Array.isArray(pkg.traces) ? pkg.traces : [];
     const latest = traces[0] || null;
-    return h10(
+    return h12(
       "div",
       { key: pkg.package_no || index, style: { display: "flex", flexDirection: "column", gap: 6 } },
-      h10(
+      h12(
         "div",
         { className: "tx-hd", style: { paddingBottom: 4 } },
-        h10("h3", null, `\u8BA2\u5355\u7269\u6D41 \xB7 ${orderSn}`),
-        h10("button", { type: "button", className: "mini-nav-btn", disabled: !enabled2, onClick: () => {
+        h12("h3", null, `\u8BA2\u5355\u7269\u6D41 \xB7 ${orderSn}`),
+        h12("button", { type: "button", className: "mini-nav-btn", disabled: !enabled2, onClick: () => {
           loaded.current.logistics = "";
           void controller.logisticsGet(orderSn);
         } }, "\u5237\u65B0\u7269\u6D41")
       ),
-      h10(
+      h12(
         "div",
         { style: { fontSize: 12.5, color: "var(--fshop-text-soft)" } },
         `\u5305\u88F9 ${index + 1} \uFF5C \u5FEB\u9012\u516C\u53F8\uFF1A${pkg.logistics_name || "\u2014"} \uFF5C \u8FD0\u5355\u53F7\uFF1A${pkg.logistics_no || "\u2014"}`
       ),
-      order && Array.isArray(order.items) && order.items.length ? h10(
+      order && Array.isArray(order.items) && order.items.length ? h12(
         "div",
         { style: { fontSize: 12, color: "var(--fshop-faint-2)" } },
         `\u5185\u542B\u5546\u54C1\uFF1A${order.items.map((item) => `${item.title || "\u5546\u54C1"}${item.spec ? `\uFF08${item.spec}\uFF09` : ""} \xD7 ${item.quantity || 1} \u4EF6`).join("\uFF1B")}`
       ) : null,
-      traces.length ? h10(
+      traces.length ? h12(
         "div",
         { className: "tx-fees", style: { background: "var(--green-soft)", color: "var(--fshop-green-ink)" } },
-        h10("strong", null, "\u6700\u65B0\u52A8\u6001\uFF1A"),
+        h12("strong", null, "\u6700\u65B0\u52A8\u6001\uFF1A"),
         `${latest.time || latest.acceptTime || ""} \xB7 ${latest.description || latest.status || ""}`
-      ) : h10(
+      ) : h12(
         "div",
         { className: "tx-fees" },
-        h10("strong", null, "\u6682\u65E0\u7269\u6D41\u8F68\u8FF9\uFF1A"),
+        h12("strong", null, "\u6682\u65E0\u7269\u6D41\u8F68\u8FF9\uFF1A"),
         "\u5546\u5BB6\u5DF2\u586B\u5199\u5FEB\u9012\u5355\u53F7\uFF0C\u5FEB\u9012\u516C\u53F8\u6682\u672A\u56DE\u4F20\u63FD\u6536\u8282\u70B9\uFF0C\u8BF7\u7A0D\u540E\u5237\u65B0\u6838\u5B9E\uFF08\u4E0D\u63A8\u65AD\u9884\u8BA1\u9001\u8FBE\u65F6\u95F4\uFF09\u3002"
       ),
-      traces.length ? h10(
+      traces.length ? h12(
         "ol",
         { className: "trace-list" },
-        ...traces.map((trace, traceIndex) => h10(
+        ...traces.map((trace, traceIndex) => h12(
           "li",
           { className: "trace-node", key: traceIndex },
-          h10("strong", null, `${trace.time || trace.acceptTime || ""}${trace.location ? ` \xB7 ${trace.location}` : ""}`),
-          h10("div", null, trace.description || trace.status || "")
+          h12("strong", null, `${trace.time || trace.acceptTime || ""}${trace.location ? ` \xB7 ${trace.location}` : ""}`),
+          h12("div", null, trace.description || trace.status || "")
         ))
       ) : null
     );
-  })) : h10(
+  })) : h12(
     "div",
     { className: "tx-fees" },
-    h10("strong", null, "\u6682\u65E0\u7269\u6D41\u8F68\u8FF9"),
+    h12("strong", null, "\u6682\u65E0\u7269\u6D41\u8F68\u8FF9"),
     "\u5546\u57CE\u6682\u672A\u8FD4\u56DE\u5305\u88F9\u4FE1\u606F\uFF1B\u7269\u6D41\u5361\u4E0D\u4F1A\u63A8\u65AD\u9884\u8BA1\u9001\u8FBE\u65F6\u95F4\u3002",
-    enabled2 ? h10("button", { type: "button", className: "fm-src", onClick: () => {
+    enabled2 ? h12("button", { type: "button", className: "fm-src", onClick: () => {
       loaded.current.logistics = "";
       void controller.logisticsGet(orderSn);
     } }, "\u5237\u65B0\u7269\u6D41") : null
   );
-  const afterSaleBlock = h10(
-    React11.Fragment,
+  const afterSaleBlock = h12(
+    React13.Fragment,
     null,
-    h10(
+    h12(
       "div",
       { className: "tx-hd" },
-      h10("h3", null, `\u552E\u540E\u8BE6\u60C5${afterSaleDetail && afterSaleDetail.afterSaleSn ? ` \xB7 ${afterSaleDetail.afterSaleSn}` : ""}`),
-      h10("span", { className: "fm-status-pill warn" }, afterSaleDetail ? statusLabel(afterSaleDetail.status) : "\u5546\u57CE\u672A\u8FD4\u56DE\u552E\u540E\u5355")
+      h12("h3", null, `\u552E\u540E\u8BE6\u60C5${afterSaleDetail && afterSaleDetail.afterSaleSn ? ` \xB7 ${afterSaleDetail.afterSaleSn}` : ""}`),
+      h12("span", { className: "fm-status-pill warn" }, afterSaleDetail ? statusLabel(afterSaleDetail.status) : "\u5546\u57CE\u672A\u8FD4\u56DE\u552E\u540E\u5355")
     ),
-    afterSaleDetail ? h10(
-      React11.Fragment,
+    afterSaleDetail ? h12(
+      React13.Fragment,
       null,
-      h10(
+      h12(
         "div",
         { style: { fontSize: 12.5, color: "var(--fshop-text-soft)" } },
         `\u5173\u8054\u8BA2\u5355\uFF1A${afterSaleDetail.orderSn || orderSn} \uFF5C \u7C7B\u578B\uFF1A${afterSaleDetail.serviceType || "\u2014"} \uFF5C \u539F\u56E0\uFF1A${afterSaleDetail.reason || "\u2014"}`
       ),
-      h10(
+      h12(
         "div",
         { className: "tx-fees" },
-        h10("div", { className: "tx-fee-line" }, h10("span", null, "\u7533\u8BF7\u9000\u6B3E\u91D1\u989D"), h10("strong", null, afterSaleDetail.refundAmount || afterSaleDetail.applyRefundPrice || "\u2014")),
-        h10("div", { className: "tx-fee-line" }, h10("span", null, "\u5B9E\u9645\u5230\u8D26\u72B6\u6001"), h10("span", null, "\u5C1A\u672A\u786E\u8BA4\uFF08\u5BA1\u6838\u901A\u8FC7\u4E0D\u4EE3\u8868\u94F6\u884C\u5DF2\u5165\u8D26\uFF09"))
+        h12("div", { className: "tx-fee-line" }, h12("span", null, "\u7533\u8BF7\u9000\u6B3E\u91D1\u989D"), h12("strong", null, afterSaleDetail.refundAmount || afterSaleDetail.applyRefundPrice || "\u2014")),
+        h12("div", { className: "tx-fee-line" }, h12("span", null, "\u5B9E\u9645\u5230\u8D26\u72B6\u6001"), h12("span", null, "\u5C1A\u672A\u786E\u8BA4\uFF08\u5BA1\u6838\u901A\u8FC7\u4E0D\u4EE3\u8868\u94F6\u884C\u5DF2\u5165\u8D26\uFF09"))
       )
-    ) : h10(
+    ) : h12(
       "div",
       { className: "fshop-caption" },
       afterSales.length ? `\u5F53\u524D\u8BA2\u5355\u6709 ${afterSales.length} \u7B14\u552E\u540E\u8BB0\u5F55\uFF1B\u5728\u552E\u540E\u8BB0\u5F55\u9875\u67E5\u770B\u8BE6\u60C5\u6216\u7EE7\u7EED\u64CD\u4F5C\u3002` : "\u5F53\u524D\u8BA2\u5355\u6CA1\u6709\u8FDB\u884C\u4E2D\u7684\u552E\u540E\u8BB0\u5F55\u3002\u9700\u8981\u7533\u8BF7\u552E\u540E\u8BF7\u5230\u8BA2\u5355\u8BE6\u60C5\u6216\u552E\u540E\u8BB0\u5F55\u9875\u64CD\u4F5C\u3002"
     ),
-    h10(
+    h12(
       "div",
       { className: "fm-footer" },
-      h10("button", { type: "button", className: "fm-src", onClick: () => open("shop-after-sales", { revealIfOpened: true }) }, "\u6253\u5F00\u552E\u540E\u8BB0\u5F55 \u2197"),
-      h10(
+      h12("button", { type: "button", className: "fm-src", onClick: () => open("shop-after-sales", { revealIfOpened: true }) }, "\u6253\u5F00\u552E\u540E\u8BB0\u5F55 \u2197"),
+      h12(
         "div",
         { className: "fm-btns" },
-        h10("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => open("shop-orders", { params: { orderSn }, revealIfOpened: true }) }, "\u5230\u8BA2\u5355\u8BE6\u60C5\u5904\u7406"),
-        h10("button", { type: "button", className: "fm-btn fm-btn-soft", onClick: () => setTab("cs") }, "\u8054\u7CFB\u552E\u540E\u5BA2\u670D")
+        h12("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => open("shop-orders", { params: { orderSn }, revealIfOpened: true }) }, "\u5230\u8BA2\u5355\u8BE6\u60C5\u5904\u7406"),
+        h12("button", { type: "button", className: "fm-btn fm-btn-soft", onClick: () => setTab("cs") }, "\u8054\u7CFB\u552E\u540E\u5BA2\u670D")
       )
     )
   );
-  const csBlock = h10(
-    React11.Fragment,
+  const csBlock = h12(
+    React13.Fragment,
     null,
-    h10(
+    h12(
       "div",
       { className: "tx-hd" },
-      h10("h3", null, "\u8BA2\u5355/\u552E\u540E\u4E13\u5C5E\u5546\u5BB6\u5BA2\u670D\u5361"),
-      h10("span", { className: "fm-status-pill" }, "\u5DF2\u7ED1\u5B9A\u4E0A\u4E0B\u6587")
+      h12("h3", null, "\u8BA2\u5355/\u552E\u540E\u4E13\u5C5E\u5546\u5BB6\u5BA2\u670D\u5361"),
+      h12("span", { className: "fm-status-pill" }, "\u5DF2\u7ED1\u5B9A\u4E0A\u4E0B\u6587")
     ),
-    h10("div", { style: { fontSize: 14, fontWeight: 700 } }, `${order && order.store || "\u5546\u5BB6\u5E97\u94FA"} \xB7 \u5728\u7EBF\u5BA2\u670D`),
-    h10(
+    h12("div", { style: { fontSize: 14, fontWeight: 700 } }, `${order && order.store || "\u5546\u5BB6\u5E97\u94FA"} \xB7 \u5728\u7EBF\u5BA2\u670D`),
+    h12(
       "div",
       { className: "tx-fees" },
-      h10("div", null, "\u5173\u8054\u8BA2\u5355\u53F7\uFF1A", h10("strong", null, orderSn || "\u2014")),
-      h10(
+      h12("div", null, "\u5173\u8054\u8BA2\u5355\u53F7\uFF1A", h12("strong", null, orderSn || "\u2014")),
+      h12(
         "div",
         { style: { fontSize: 12, color: "var(--fshop-faint-2)" } },
         "\u6253\u5F00\u5B98\u65B9\u5BA2\u670D\u9875\u4F1A\u643A\u5E26\u5F53\u524D\u8BA2\u5355\u6807\u8BC6\uFF0C\u65B9\u4FBF\u6C9F\u901A\u53D1\u7968\u3001\u5907\u6CE8\u6216\u552E\u540E\uFF1B\u70B9\u51FB\u5165\u53E3\u53EA\u6253\u5F00\u9875\u9762\uFF0C\u4E0D\u4EE3\u8868\u4EBA\u5DE5\u5BA2\u670D\u5F53\u524D\u5728\u7EBF\u3002"
       )
     ),
-    customerState.answer ? h10("div", { className: "fshop-caption", style: { whiteSpace: "pre-wrap" } }, customerState.answer) : null,
-    h10(
+    customerState.answer ? h12("div", { className: "fshop-caption", style: { whiteSpace: "pre-wrap" } }, customerState.answer) : null,
+    h12(
       "div",
       { className: "fm-footer" },
-      h10("span", { style: { color: "var(--fshop-faint-2)" } }, "\u5B98\u65B9\u5B89\u5168\u54A8\u8BE2\u901A\u9053"),
-      h10(
+      h12("span", { style: { color: "var(--fshop-faint-2)" } }, "\u5B98\u65B9\u5B89\u5168\u54A8\u8BE2\u901A\u9053"),
+      h12(
         "div",
         { className: "fm-btns" },
-        customerState.url ? h10("button", { type: "button", className: "fm-btn fm-btn-main", onClick: () => setNote(openExternal(customerState.url)) }, "\u6253\u5F00\u5BA2\u670D\u9875 \u203A") : h10("button", { type: "button", className: "fm-btn fm-btn-main", disabled: !enabled2, onClick: openCustomerService }, "\u83B7\u53D6\u5BA2\u670D\u5165\u53E3 \u203A"),
-        customerState.authUrl ? h10("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => setNote(openExternal(customerState.authUrl)) }, "\u6253\u5F00\u6388\u6743\u9875") : null,
-        customerState.authUrl ? h10("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => {
+        customerState.url ? h12("button", { type: "button", className: "fm-btn fm-btn-main", onClick: () => setNote(openExternal(customerState.url)) }, "\u6253\u5F00\u5BA2\u670D\u9875 \u203A") : h12("button", { type: "button", className: "fm-btn fm-btn-main", disabled: !enabled2, onClick: openCustomerService }, "\u83B7\u53D6\u5BA2\u670D\u5165\u53E3 \u203A"),
+        customerState.authUrl ? h12("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => setNote(openExternal(customerState.authUrl)) }, "\u6253\u5F00\u6388\u6743\u9875") : null,
+        customerState.authUrl ? h12("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => {
           void controller.a2aAuthComplete().then(() => openCustomerService());
         } }, "\u6211\u5DF2\u6388\u6743") : null
       )
     )
   );
-  return h10(
+  return h12(
     CardShell,
     {
       title: "\u8BA2\u5355\u670D\u52A1",
-      aside: orderSn ? h10("span", { className: "fshop-caption" }, orderSn) : void 0,
+      aside: orderSn ? h12("span", { className: "fshop-caption" }, orderSn) : void 0,
       nav
     },
-    order ? h10(Tag, null, order.status || "\u672A\u77E5\u72B6\u6001") : null,
-    h10(
+    order ? h12(Tag, null, order.status || "\u672A\u77E5\u72B6\u6001") : null,
+    h12(
       "article",
       { className: "fm-card" },
       tab === "logistics" ? packagesBlock : tab === "after_sale" ? afterSaleBlock : csBlock
     ),
-    note ? h10("div", { className: "fshop-caption" }, note) : null,
-    snapshot.error ? h10(Notice, { tone: "error" }, snapshot.error) : null,
-    h10(
+    note ? h12("div", { className: "fshop-caption" }, note) : null,
+    snapshot.error ? h12(Notice, { tone: "error" }, snapshot.error) : null,
+    h12(
       "div",
       { className: "fshop-caption" },
       "\u7269\u6D41\u4E0E\u552E\u540E\u72B6\u6001\u4EE5\u5546\u57CE\u8FD4\u56DE\u4E3A\u51C6\uFF1B\u5BA2\u670D\u53EA\u6253\u5F00\u5B98\u65B9\u5BA2\u670D\u9875\uFF0C\u4E0D\u5728\u63D2\u4EF6\u5185\u5EFA\u4F1A\u8BDD\u3002\u65E0\u8F68\u8FF9\u65F6\u4E0D\u63A8\u65AD\u9001\u8FBE\u65F6\u95F4\u3002"
@@ -3268,7 +4309,7 @@ function ServiceCardPage(props) {
 }
 
 // client/pages.tsx
-var React14 = __toESM(require("react"), 1);
+var React16 = __toESM(require("react"), 1);
 
 // client/shared/payment-links.ts
 var PAYMENT_LINK_TTL_MS = 14 * 60 * 1e3;
@@ -3358,10 +4399,10 @@ function resetCreatedOrderForTests() {
 }
 
 // client/product-detail.tsx
-var React13 = __toESM(require("react"), 1);
+var React15 = __toESM(require("react"), 1);
 
 // client/cards.tsx
-var React12 = __toESM(require("react"), 1);
+var React14 = __toESM(require("react"), 1);
 
 // client/shared/market-links.ts
 var CHAT_SETTINGS_NAMESPACE = "ui-chat";
@@ -3421,7 +4462,7 @@ function resetAutoOpenCashierForTests() {
 }
 
 // client/cards.tsx
-var h11 = React12.createElement;
+var h13 = React14.createElement;
 var COMPARISON_FRESH_MS2 = 30 * 24 * 60 * 60 * 1e3;
 function comparisonOf(product) {
   const advantage = product.advantage;
@@ -3441,7 +4482,7 @@ function comparisonOf(product) {
   };
 }
 function ErrorCard(props) {
-  return h11(
+  return h13(
     Notice,
     { tone: "error" },
     `${props.error.message}${props.error.retryable ? " \xB7 \u53EF\u4EE5\u6362\u4E00\u79CD\u8BF4\u6CD5\u91CD\u8BD5" : ""}`
@@ -3498,35 +4539,35 @@ var ACTION_LABELS = {
   "customer-service": "\u6253\u5F00\u8BA2\u5355\u5BA2\u670D"
 };
 function MiniLine(props) {
-  return h11(
+  return h13(
     "div",
     { className: "fshop-mini-line" },
-    props.thumb ? h11(ImageBox, {
+    props.thumb ? h13(ImageBox, {
       src: props.thumb,
       alt: props.title,
       seed: props.seed || props.title,
       className: "fshop-mini-line__thumb"
     }) : null,
-    h11("span", { className: "fshop-mini-line__title" }, props.title),
-    props.meta ? h11("span", { className: "fshop-caption", style: { whiteSpace: "nowrap" } }, props.meta) : null,
-    props.value ? h11("span", { className: "fshop-price-sm", style: { whiteSpace: "nowrap" } }, props.value) : null
+    h13("span", { className: "fshop-mini-line__title" }, props.title),
+    props.meta ? h13("span", { className: "fshop-caption", style: { whiteSpace: "nowrap" } }, props.meta) : null,
+    props.value ? h13("span", { className: "fshop-price-sm", style: { whiteSpace: "nowrap" } }, props.value) : null
   );
 }
 function CartMini(props) {
   const cart = props.cart;
   if (!cart) {
-    return h11("div", { className: "fshop-caption" }, "\u8D2D\u7269\u8F66\u72B6\u6001\u5F85\u5237\u65B0");
+    return h13("div", { className: "fshop-caption" }, "\u8D2D\u7269\u8F66\u72B6\u6001\u5F85\u5237\u65B0");
   }
   const preview = cart.items.slice(0, 3);
-  return h11(
+  return h13(
     "div",
     { className: "fshop-stack fshop-stack--tight" },
-    h11(
+    h13(
       "div",
       { className: "fshop-caption" },
       `\u5DF2\u9009 ${cart.counts.selectedKinds} \u6B3E / ${cart.counts.selectedQuantity} \u4EF6 \xB7 \u5168\u8F66 ${cart.counts.totalKinds} \u6B3E / ${cart.counts.totalQuantity} \u4EF6`
     ),
-    preview.map((item) => h11(MiniLine, {
+    preview.map((item) => h13(MiniLine, {
       key: item.skuId,
       thumb: item.thumbnail,
       title: item.title,
@@ -3534,50 +4575,50 @@ function CartMini(props) {
       value: item.price || "\u672A\u6838\u5B9E",
       seed: item.skuId
     })),
-    cart.items.length > preview.length ? h11("div", { className: "fshop-caption" }, `\u8FD8\u6709 ${cart.items.length - preview.length} \u6B3E`) : null
+    cart.items.length > preview.length ? h13("div", { className: "fshop-caption" }, `\u8FD8\u6709 ${cart.items.length - preview.length} \u6B3E`) : null
   );
 }
 function OrdersMini(props) {
   const list = props.orders && Array.isArray(props.orders.orders) ? props.orders.orders : [];
-  if (!list.length) return h11("div", { className: "fshop-caption" }, "\u8BA2\u5355\u72B6\u6001\u5F85\u5237\u65B0");
-  return h11(
+  if (!list.length) return h13("div", { className: "fshop-caption" }, "\u8BA2\u5355\u72B6\u6001\u5F85\u5237\u65B0");
+  return h13(
     "div",
     { className: "fshop-stack fshop-stack--tight" },
     list.slice(0, 4).map(
-      (order) => h11(
+      (order) => h13(
         "div",
         { key: order.orderSn || `${order.createdAt}-${order.amount}`, className: "fshop-row--between", style: { fontSize: 12 } },
-        h11("span", { className: "fshop-muted" }, `${order.status || "\u672A\u77E5\u72B6\u6001"} \xB7 ${order.orderSn || "\u2014"}`),
-        h11("span", { className: "fshop-price-sm" }, order.amount || "\u91D1\u989D\u672A\u6838\u5B9E")
+        h13("span", { className: "fshop-muted" }, `${order.status || "\u672A\u77E5\u72B6\u6001"} \xB7 ${order.orderSn || "\u2014"}`),
+        h13("span", { className: "fshop-price-sm" }, order.amount || "\u91D1\u989D\u672A\u6838\u5B9E")
       )
     ),
-    list.length > 4 ? h11("div", { className: "fshop-caption" }, `\u8FD8\u6709 ${list.length - 4} \u7B14`) : null
+    list.length > 4 ? h13("div", { className: "fshop-caption" }, `\u8FD8\u6709 ${list.length - 4} \u7B14`) : null
   );
 }
 function ActionCard(props) {
   const action = props.action;
-  const [note, setNote] = React12.useState("");
+  const [note, setNote] = React14.useState("");
   if (action.kind === "address-preview") {
     const preview = action.preview || {};
     const streetRequired = action.streetRequired === true || preview.streetRequired === true;
     const streetCandidates = Array.isArray(action.streetCandidates) ? action.streetCandidates : Array.isArray(preview.streetCandidates) ? preview.streetCandidates : [];
-    return h11(
+    return h13(
       Card,
       { className: "fshop-action-card" },
-      h11("div", { className: "fshop-action-card__title" }, h11("span", { className: "fshop-dot" }), action.summary || "\u5DF2\u89E3\u6790\u6536\u8D27\u5730\u5740"),
-      h11(Row, { label: "\u6536\u4EF6\u4EBA", value: preview.name || "\u2014" }),
-      h11(Row, { label: "\u624B\u673A\u53F7", value: maskMobile(preview.mobile) || "\u2014" }),
-      h11(Row, { label: "\u5730\u533A", value: String(preview.regionPath || "").split(",").join(" \xB7 ") || "\u2014" }),
-      h11(Row, { label: "\u8BE6\u7EC6\u5730\u5740", value: preview.detail || "\u2014" }),
-      preview.isDefault ? h11(Tag, { tone: "orange" }, "\u9ED8\u8BA4\u5730\u5740") : null,
-      streetRequired ? h11(
+      h13("div", { className: "fshop-action-card__title" }, h13("span", { className: "fshop-dot" }), action.summary || "\u5DF2\u89E3\u6790\u6536\u8D27\u5730\u5740"),
+      h13(Row, { label: "\u6536\u4EF6\u4EBA", value: preview.name || "\u2014" }),
+      h13(Row, { label: "\u624B\u673A\u53F7", value: maskMobile(preview.mobile) || "\u2014" }),
+      h13(Row, { label: "\u5730\u533A", value: String(preview.regionPath || "").split(",").join(" \xB7 ") || "\u2014" }),
+      h13(Row, { label: "\u8BE6\u7EC6\u5730\u5740", value: preview.detail || "\u2014" }),
+      preview.isDefault ? h13(Tag, { tone: "orange" }, "\u9ED8\u8BA4\u5730\u5740") : null,
+      streetRequired ? h13(
         "div",
         { className: "fshop-caption" },
         `\u8FD8\u7F3A\u8857\u9053\uFF1A${streetCandidates.slice(0, 5).map((entry) => entry && entry.name || entry).join("\u3001") || "\u8BF7\u9009\u62E9\u8857\u9053"}\u3002\u8BF7\u56DE\u590D\u544A\u8BC9\u6211\u9009\u54EA\u4E2A\u8857\u9053\uFF0C\u6211\u518D\u4FDD\u5B58\u3002`
-      ) : h11(
+      ) : h13(
         "div",
         { className: "fshop-row" },
-        h11(Button, {
+        h13(Button, {
           label: "\u786E\u8BA4\u4FDD\u5B58\u5730\u5740",
           variant: "primary",
           size: "sm",
@@ -3590,19 +4631,19 @@ function ActionCard(props) {
           }
         })
       ),
-      note ? h11("div", { className: "fshop-caption" }, note) : null
+      note ? h13("div", { className: "fshop-caption" }, note) : null
     );
   }
   if (action.kind === "auth") {
     const auth = props.auth;
     if (!auth) {
       const tab2 = tabForAuthOp(action.op);
-      return h11(
+      return h13(
         Card,
         { className: "fshop-action-card", tone: "soft" },
-        h11("div", { className: "fshop-action-card__title" }, "\u7B5B\u7535\u5546\u57CE\u6388\u6743\u5DF2\u5B8C\u6210"),
-        h11("div", { className: "fshop-sub" }, "\u53EF\u4EE5\u7EE7\u7EED\u521A\u624D\u7684\u64CD\u4F5C\u4E86\u3002"),
-        tab2 ? h11(Button, {
+        h13("div", { className: "fshop-action-card__title" }, "\u7B5B\u7535\u5546\u57CE\u6388\u6743\u5DF2\u5B8C\u6210"),
+        h13("div", { className: "fshop-sub" }, "\u53EF\u4EE5\u7EE7\u7EED\u521A\u624D\u7684\u64CD\u4F5C\u4E86\u3002"),
+        tab2 ? h13(Button, {
           label: tab2 === "shop-cart" ? "\u6253\u5F00\u8D2D\u7269\u8F66" : "\u6253\u5F00\u5BF9\u5E94\u9875\u9762",
           variant: "primary",
           size: "sm",
@@ -3611,26 +4652,26 @@ function ActionCard(props) {
       );
     }
     const minutesLeft = auth.expiresAt > 0 ? Math.max(0, Math.round((auth.expiresAt - Date.now()) / 6e4)) : null;
-    return h11(
+    return h13(
       Card,
       { className: "fshop-action-card" },
-      h11("div", { className: "fshop-action-card__title" }, h11("span", { className: "fshop-dot" }), "\u9700\u8981\u5B8C\u6210\u7B5B\u7535\u5546\u57CE\u6388\u6743"),
-      h11(
+      h13("div", { className: "fshop-action-card__title" }, h13("span", { className: "fshop-dot" }), "\u9700\u8981\u5B8C\u6210\u7B5B\u7535\u5546\u57CE\u6388\u6743"),
+      h13(
         "div",
         { className: "fshop-sub" },
         auth.userCode ? `\u6388\u6743\u7801 ${auth.userCode}${minutesLeft !== null && minutesLeft > 0 ? `\uFF0C\u7EA6 ${minutesLeft} \u5206\u949F\u5185\u6709\u6548` : ""}\u3002\u8BF7\u5728\u6D4F\u89C8\u5668\u6253\u5F00\u6388\u6743\u9875\u5B8C\u6210\u767B\u5F55\u6388\u6743\uFF0C\u5B8C\u6210\u540E\u70B9\u300C\u6211\u5DF2\u6388\u6743\u300D\u3002` : "\u8BF7\u5728\u6D4F\u89C8\u5668\u6253\u5F00\u6388\u6743\u9875\u5B8C\u6210\u767B\u5F55\u6388\u6743\uFF0C\u5B8C\u6210\u540E\u70B9\u300C\u6211\u5DF2\u6388\u6743\u300D\u3002"
       ),
-      h11(
+      h13(
         "div",
         { className: "fshop-row" },
-        h11(Button, {
+        h13(Button, {
           label: "\u6253\u5F00\u6388\u6743\u9875",
           variant: "primary",
           size: "sm",
           disabled: !auth.url,
           onClick: () => setNote(openExternal(auth.url))
         }),
-        h11(Button, {
+        h13(Button, {
           label: "\u6211\u5DF2\u6388\u6743",
           size: "sm",
           onClick: () => {
@@ -3639,17 +4680,17 @@ function ActionCard(props) {
           }
         })
       ),
-      note ? h11("div", { className: "fshop-caption" }, note) : null
+      note ? h13("div", { className: "fshop-caption" }, note) : null
     );
   }
   if (action.kind === "payment") {
     const url = props.payment && (!action.orderSn || props.payment.orderSn === action.orderSn) ? props.payment.url : null;
-    return h11(
+    return h13(
       Card,
       { className: "fshop-action-card" },
-      h11("div", { className: "fshop-action-card__title" }, h11("span", { className: "fshop-dot" }), action.summary || "\u652F\u4ED8\u94FE\u63A5\u5DF2\u5C31\u7EEA"),
-      props.payment && props.payment.orderSn ? h11(Row, { label: "\u8BA2\u5355\u53F7", value: props.payment.orderSn }) : null,
-      h11(Button, {
+      h13("div", { className: "fshop-action-card__title" }, h13("span", { className: "fshop-dot" }), action.summary || "\u652F\u4ED8\u94FE\u63A5\u5DF2\u5C31\u7EEA"),
+      props.payment && props.payment.orderSn ? h13(Row, { label: "\u8BA2\u5355\u53F7", value: props.payment.orderSn }) : null,
+      h13(Button, {
         label: url ? "\u6253\u5F00\u652F\u4ED8\u9875" : "\u6253\u5F00\u6211\u7684\u8BA2\u5355",
         variant: "primary",
         size: "sm",
@@ -3658,23 +4699,23 @@ function ActionCard(props) {
           else props.onOpenTab("shop-orders");
         }
       }),
-      note ? h11("div", { className: "fshop-caption" }, note) : null
+      note ? h13("div", { className: "fshop-caption" }, note) : null
     );
   }
   const tab = tabForAction(action.kind);
   if (!tab) return null;
   const isOrders = action.kind === "orders" || action.kind === "order-detail";
   const label = ACTION_LABELS[action.kind] || (action.kind.startsWith("after-sale") ? "\u6253\u5F00\u552E\u540E\u8BB0\u5F55" : "\u6253\u5F00\u4FA7\u680F");
-  return h11(
+  return h13(
     Card,
     { className: "fshop-action-card" },
-    h11("div", { className: "fshop-action-card__title" }, h11("span", { className: "fshop-dot" }), action.summary || "\u7B5B\u7535\u64CD\u4F5C\u5DF2\u5B8C\u6210"),
-    action.kind === "cart" ? h11(CartMini, { cart: props.cart }) : null,
-    isOrders ? h11(OrdersMini, { orders: props.orders }) : null,
-    h11(
+    h13("div", { className: "fshop-action-card__title" }, h13("span", { className: "fshop-dot" }), action.summary || "\u7B5B\u7535\u64CD\u4F5C\u5DF2\u5B8C\u6210"),
+    action.kind === "cart" ? h13(CartMini, { cart: props.cart }) : null,
+    isOrders ? h13(OrdersMini, { orders: props.orders }) : null,
+    h13(
       "div",
       { className: "fshop-row" },
-      h11(Button, {
+      h13(Button, {
         label,
         variant: "primary",
         size: "sm",
@@ -3689,9 +4730,9 @@ var AUTO_OPEN_RETRY_MS = 800;
 var TRANSACTION_VIEWS = /* @__PURE__ */ new Set(["cart", "checkout", "orders", "order-detail", "address", "after-sales", "me", "service"]);
 var DETAIL_ASK_RE = /详情|详细|细说|展开|介绍这款|说说这款|单品资料|第[一二三四五六七八九十0-9]+(?:个|款|件)|这款|那一?款/u;
 function useAutoOpen(key, enabled2, perform) {
-  const [tick, setTick] = React12.useState(0);
-  const attempts = React12.useRef(0);
-  React12.useEffect(() => {
+  const [tick, setTick] = React14.useState(0);
+  const attempts = React14.useRef(0);
+  React14.useEffect(() => {
     if (!enabled2 || !key || autoOpened.has(key)) return;
     if (perform()) {
       autoOpened.add(key);
@@ -3725,7 +4766,7 @@ function TailEntry(props) {
   );
   const checkoutOrderSn = view && view.commerce && view.commerce.checkout ? view.commerce.checkout.orderSn : null;
   const checkoutAt = view && view.commerce && view.commerce.checkout ? view.commerce.checkout.at : 0;
-  React12.useEffect(() => {
+  React14.useEffect(() => {
     if (!view || !view.commerce) return;
     const orderSn = detectCreatedOrder(view.commerce);
     if (!orderSn) return;
@@ -3741,6 +4782,10 @@ function TailEntry(props) {
   }, [checkoutOrderSn, checkoutAt, props.sessionId]);
   const productMode = turn ? turn.mode : null;
   const productCount = turn ? turn.products.length : 0;
+  const compareCard = turn && turn.compareCard ? turn.compareCard : null;
+  const analysisCard = turn && turn.analysisCard ? turn.analysisCard : null;
+  const detailCard = turn && turn.detailCard ? turn.detailCard : null;
+  const ordersCard = turn && turn.ordersCard ? turn.ordersCard : null;
   const promptText = turn && typeof turn.prompt === "string" ? turn.prompt : "";
   const askedDetail = DETAIL_ASK_RE.test(promptText);
   const auxiliaryDetail = Boolean(turn && productMode === "detail" && turn.origin === "sku" && !askedDetail);
@@ -3752,11 +4797,32 @@ function TailEntry(props) {
     }
     return null;
   })();
+  const sidebarTargetKind = analysisCard ? "analysis" : compareCard ? "compare" : detailCard ? "detail-card" : ordersCard ? "orders-card" : productCount > 0 ? auxiliaryDetail ? `sku:${latestCardTurn ? latestCardTurn.turn : "none"}` : detailProduct ? "detail" : "reco" : "";
   useAutoOpen(
-    turn && productCount && !latestAction ? `${props.sessionId || ""}:${turnNo}:${auxiliaryDetail ? `sku:${latestCardTurn ? latestCardTurn.turn : "none"}` : detailProduct ? "detail" : "reco"}` : "",
-    Boolean(turn && isLatest && productCount > 0 && !latestAction),
+    turn && sidebarTargetKind && !latestAction ? `${props.sessionId || ""}:${turnNo}:${sidebarTargetKind}` : "",
+    Boolean(turn && isLatest && sidebarTargetKind && !latestAction),
     () => {
       const openDesired = () => {
+        if (analysisCard) {
+          return openTab("shop-analysis", { params: { turn: turnNo }, revealIfOpened: true }) !== false;
+        }
+        if (compareCard) {
+          return openTab("shop-compare", { params: { turn: turnNo }, revealIfOpened: true }) !== false;
+        }
+        if (detailCard) {
+          return openTab("shop-detail", {
+            params: {
+              productId: detailCard.goodsId || detailCard.skuId || "",
+              goodsId: detailCard.goodsId || "",
+              skuId: detailCard.skuId || "",
+              title: detailCard.title
+            },
+            revealIfOpened: true
+          }) !== false;
+        }
+        if (ordersCard) {
+          return openTab("shop-orders", { revealIfOpened: true }) !== false;
+        }
         if (auxiliaryDetail) {
           if (!latestCardTurn) return true;
           return openTab("shop-recommendations", {
@@ -3777,16 +4843,16 @@ function TailEntry(props) {
         }
         return openTab("shop-recommendations", { params: { turn: turnNo }, revealIfOpened: true }) !== false;
       };
-      const view2 = currentRoute().view;
-      const onTransaction = TRANSACTION_VIEWS.has(view2);
+      const routeView = currentRoute().view;
+      const onTransaction = TRANSACTION_VIEWS.has(routeView);
       if (isShopPaneMounted()) {
         return onTransaction ? true : openDesired();
       }
-      if (shopPaneOpen(props.sessionId) && view2 !== "home") return revealShopPane();
+      if (shopPaneOpen(props.sessionId) && routeView !== "home") return revealShopPane();
       return openDesired();
     }
   );
-  React12.useEffect(() => {
+  React14.useEffect(() => {
     if (!turn || !isLatest || !turn.products.length) return;
     const key = `${props.sessionId || ""}:${turnNo}`;
     if (prefetchedTurns.has(key)) return;
@@ -3809,10 +4875,10 @@ function TailEntry(props) {
   const visibleAction = action && !AUTH_ACTIONS.has(action.kind) ? action : null;
   const hasContent = Boolean(turn.error || visibleAction);
   if (!hasContent) return null;
-  return h11(
+  return h13(
     "div",
     { className: "fshop-chat fshop-v4", style: { margin: "10px 0 4px" } },
-    visibleAction ? h11(ActionCard, {
+    visibleAction ? h13(ActionCard, {
       action: visibleAction,
       auth,
       payment,
@@ -3830,7 +4896,7 @@ function TailEntry(props) {
         isDefault: preview.isDefault === true
       })
     }) : null,
-    turn.error ? h11(ErrorCard, { error: turn.error }) : null
+    turn.error ? h13(ErrorCard, { error: turn.error }) : null
   );
 }
 
@@ -3894,7 +4960,7 @@ ${title}`)).filter((index) => index > 0);
 }
 
 // client/product-detail.tsx
-var h12 = React13.createElement;
+var h14 = React15.createElement;
 var lastProductBySession = /* @__PURE__ */ new Map();
 var readView3 = readShopView;
 function text(value) {
@@ -3919,26 +4985,26 @@ function bookMatches(book, target) {
 }
 function AuthPrompt2(props) {
   const until = formatExpiry(props.auth.expiresAt);
-  return h12(
+  return h14(
     Card,
     { tone: "soft" },
-    h12("div", { className: "fshop-h3" }, "\u9700\u8981\u5B8C\u6210\u7B5B\u7535\u5546\u57CE\u6388\u6743"),
-    h12(
+    h14("div", { className: "fshop-h3" }, "\u9700\u8981\u5B8C\u6210\u7B5B\u7535\u5546\u57CE\u6388\u6743"),
+    h14(
       "div",
       { className: "fshop-sub" },
       props.auth.userCode ? `\u6388\u6743\u7801 ${props.auth.userCode}${until ? ` \xB7 ${until} \u524D\u6709\u6548` : ""}\u3002\u5728\u6D4F\u89C8\u5668\u6253\u5F00\u6388\u6743\u9875\u5B8C\u6210\u767B\u5F55\u540E\u70B9\u300C\u6211\u5DF2\u6388\u6743\u300D\u3002` : "\u5728\u6D4F\u89C8\u5668\u6253\u5F00\u6388\u6743\u9875\u5B8C\u6210\u767B\u5F55\u540E\u70B9\u300C\u6211\u5DF2\u6388\u6743\u300D\u3002"
     ),
-    h12(
+    h14(
       "div",
       { className: "fshop-row" },
-      h12(Button, {
+      h14(Button, {
         label: "\u6253\u5F00\u6388\u6743\u9875",
         variant: "primary",
         size: "sm",
         disabled: !props.auth.url,
         onClick: () => props.onOpen(props.auth.url)
       }),
-      h12(Button, { label: "\u6211\u5DF2\u6388\u6743", size: "sm", disabled: props.busy, onClick: props.onConfirm })
+      h14(Button, { label: "\u6211\u5DF2\u6388\u6743", size: "sm", disabled: props.busy, onClick: props.onConfirm })
     )
   );
 }
@@ -3952,24 +5018,36 @@ function DetailPage(props) {
   if (paramGoodsId) lastProductBySession.set(sessionKey, paramGoodsId);
   const lookupId = paramGoodsId || lastProductBySession.get(sessionKey) || paramSkuId || null;
   const product = findProduct(view, lookupId) || (paramSkuId ? findProduct(view, paramSkuId) : null);
+  const detailCard = (() => {
+    for (const candidate of sortedTurns(view)) {
+      const dc = candidate && candidate.detailCard;
+      if (!dc) continue;
+      if (paramGoodsId && dc.goodsId === paramGoodsId) return dc;
+      if (paramSkuId && dc.skuId === paramSkuId) return dc;
+      if (paramTitle && dc.title === paramTitle) return dc;
+      if (product && (product.goodsId && dc.goodsId === product.goodsId || product.title && dc.title === product.title)) return dc;
+    }
+    return null;
+  })();
   const controller = controllerFor(props.sessionId);
   const snapshot = useShopSnapshot(controller);
   const rev = commerceRev(view);
   const enabled2 = commandsEnabled(view);
-  const [note, setNote] = React13.useState("");
-  const [qty, setQty] = React13.useState(1);
-  const [selectedSkuId, setSelectedSkuId] = React13.useState("");
-  const [skuLoading, setSkuLoading] = React13.useState(false);
-  const [showDocument, setShowDocument] = React13.useState(false);
-  const [showAllParams, setShowAllParams] = React13.useState(false);
-  const [customerLink, setCustomerLink] = React13.useState("");
-  const [customerAuthUrl, setCustomerAuthUrl] = React13.useState("");
-  const [customerAnswer, setCustomerAnswer] = React13.useState("");
-  const skuRequested = React13.useRef(/* @__PURE__ */ new Set());
-  const detailRequested = React13.useRef(/* @__PURE__ */ new Set());
-  const skuAttempts = React13.useRef(/* @__PURE__ */ new Map());
-  const detailAttempts = React13.useRef(/* @__PURE__ */ new Map());
-  React13.useEffect(() => {
+  const [note, setNote] = React15.useState("");
+  const [qty, setQty] = React15.useState(1);
+  const [selectedSkuId, setSelectedSkuId] = React15.useState("");
+  const [skuLoading, setSkuLoading] = React15.useState(false);
+  const [showDocument, setShowDocument] = React15.useState(false);
+  const [showAllParams, setShowAllParams] = React15.useState(false);
+  const [customerLink, setCustomerLink] = React15.useState("");
+  const [customerAuthUrl, setCustomerAuthUrl] = React15.useState("");
+  const [customerAnswer, setCustomerAnswer] = React15.useState("");
+  const [askingAnalysis, setAskingAnalysis] = React15.useState(false);
+  const skuRequested = React15.useRef(/* @__PURE__ */ new Set());
+  const detailRequested = React15.useRef(/* @__PURE__ */ new Set());
+  const skuAttempts = React15.useRef(/* @__PURE__ */ new Map());
+  const detailAttempts = React15.useRef(/* @__PURE__ */ new Map());
+  React15.useEffect(() => {
     controller.bind(props.sessionId, rev);
   }, [props.sessionId, rev]);
   const target = {
@@ -3981,7 +5059,7 @@ function DetailPage(props) {
   const rawBook = snapshot.skus;
   const book = bookMatches(rawBook, target) ? rawBook : null;
   const bookKey = book && Array.isArray(book.skus) ? `${book.productId}|${book.selectedSkuId}|${book.skus.map((sku) => sku.skuId).join(",")}` : "";
-  React13.useEffect(() => {
+  React15.useEffect(() => {
     setSelectedSkuId("");
     setSkuLoading(false);
     skuRequested.current = /* @__PURE__ */ new Set();
@@ -3989,7 +5067,7 @@ function DetailPage(props) {
     skuAttempts.current = /* @__PURE__ */ new Map();
     detailAttempts.current = /* @__PURE__ */ new Map();
   }, [targetKey]);
-  React13.useEffect(() => {
+  React15.useEffect(() => {
     if (!enabled2 || book || skuLoading) return;
     if (!target.title && !target.goodsId && !target.skuId) return;
     const key = targetKey;
@@ -4007,7 +5085,7 @@ function DetailPage(props) {
       if (!outcome || outcome.busy || outcome.ok === false) skuRequested.current.delete(key);
     }).finally(() => setSkuLoading(false));
   }, [targetKey, enabled2, book, skuLoading]);
-  React13.useEffect(() => {
+  React15.useEffect(() => {
     if (!book || !Array.isArray(book.skus) || !book.skus.length) return;
     setSelectedSkuId((previous) => {
       if (previous && book.skus.some((sku) => sku.skuId === previous)) return previous;
@@ -4020,7 +5098,7 @@ function DetailPage(props) {
   const activeSku = book && Array.isArray(book.skus) ? book.skus.find((sku) => sku.skuId === selectedSkuId) || null : null;
   const activeSkuId = activeSku ? activeSku.skuId : firstText(book && (book.selectedSkuId || book.defaultSkuId), target.skuId, product && product.skuId);
   const skuDetail = activeSkuId && snapshot.skuDetails ? snapshot.skuDetails[activeSkuId] || null : null;
-  React13.useEffect(() => {
+  React15.useEffect(() => {
     if (!activeSkuId || !enabled2) return;
     if (detailRequested.current.has(activeSkuId)) return;
     if (snapshot.skuDetails && snapshot.skuDetails[activeSkuId]) return;
@@ -4032,19 +5110,19 @@ function DetailPage(props) {
       if (!outcome || outcome.busy || outcome.ok === false) detailRequested.current.delete(activeSkuId);
     });
   }, [activeSkuId, enabled2, snapshot.skuDetails, snapshot.pending.length]);
-  React13.useEffect(() => {
+  React15.useEffect(() => {
     setShowDocument(false);
   }, [activeSkuId]);
   const hasTarget = Boolean(target.title || target.goodsId || target.skuId || product);
   if (!hasTarget) {
-    return h12(
+    return h14(
       PageShell,
       null,
-      h12(Empty, {
+      h14(Empty, {
         title: "\u6CA1\u6709\u627E\u5230\u8FD9\u4EF6\u5546\u54C1",
         hint: "\u6CA1\u6709\u6536\u5230\u5546\u54C1\u7F16\u53F7\u3001\u89C4\u683C\u7F16\u53F7\u6216\u6807\u9898\uFF0C\u8BF7\u4ECE\u5546\u54C1\u5361\u3001\u8D2D\u7269\u8F66\u6216\u8BA2\u5355\u91CC\u6253\u5F00\u3002"
       }),
-      h12(Button, { label: "\u8FD4\u56DE", variant: "secondary", onClick: () => goBack() })
+      h14(Button, { label: "\u8FD4\u56DE", variant: "secondary", onClick: () => goBack() })
     );
   }
   const cliSkus = skuDetail && Array.isArray(skuDetail.skus) && skuDetail.skus.length ? skuDetail.skus : book && Array.isArray(book.skus) ? book.skus : [];
@@ -4119,12 +5197,12 @@ function DetailPage(props) {
     }
     requestConfirm({
       title: "\u52A0\u8D2D\u786E\u8BA4",
-      message: h12(
+      message: h14(
         "div",
         { className: "fshop-stack fshop-stack--tight" },
-        h12("div", null, `${displayTitle}${displaySpec ? ` \xB7 ${displaySpec}` : ""}`),
-        h12("div", { className: "fshop-caption" }, `${displayPrice || "\u4EF7\u683C\u5F85\u786E\u8BA4"} \xD7 ${qty} \u4EF6`),
-        h12("div", { className: "fshop-caption" }, "\u786E\u8BA4\u540E\u52A0\u5165\u300C\u8D2D\u7269\u8F66\u300D\uFF0C\u53EF\u5728\u8D2D\u7269\u8F66\u8C03\u6574\u6570\u91CF\u6216\u53BB\u7ED3\u7B97\u3002")
+        h14("div", null, `${displayTitle}${displaySpec ? ` \xB7 ${displaySpec}` : ""}`),
+        h14("div", { className: "fshop-caption" }, `${displayPrice || "\u4EF7\u683C\u5F85\u786E\u8BA4"} \xD7 ${qty} \u4EF6`),
+        h14("div", { className: "fshop-caption" }, "\u786E\u8BA4\u540E\u52A0\u5165\u300C\u8D2D\u7269\u8F66\u300D\uFF0C\u53EF\u5728\u8D2D\u7269\u8F66\u8C03\u6574\u6570\u91CF\u6216\u53BB\u7ED3\u7B97\u3002")
       ),
       confirmLabel: "\u786E\u8BA4\u52A0\u5165\u8D2D\u7269\u8F66",
       onConfirm: async () => {
@@ -4151,12 +5229,12 @@ function DetailPage(props) {
     }
     requestConfirm({
       title: "\u7ACB\u5373\u8D2D\u4E70\u786E\u8BA4",
-      message: h12(
+      message: h14(
         "div",
         { className: "fshop-stack fshop-stack--tight" },
-        h12("div", null, `${displayTitle}${displaySpec ? ` \xB7 ${displaySpec}` : ""}`),
-        h12("div", { className: "fshop-caption" }, `${displayPrice || "\u4EF7\u683C\u5F85\u786E\u8BA4"} \xD7 ${qty} \u4EF6`),
-        h12("div", { className: "fshop-caption" }, "\u4E0B\u4E00\u6B65\u8FDB\u5165\u7ED3\u7B97\u786E\u8BA4\uFF0C\u786E\u8BA4\u5730\u5740\u548C\u91D1\u989D\u540E\u624D\u751F\u6210\u8BA2\u5355\u3002")
+        h14("div", null, `${displayTitle}${displaySpec ? ` \xB7 ${displaySpec}` : ""}`),
+        h14("div", { className: "fshop-caption" }, `${displayPrice || "\u4EF7\u683C\u5F85\u786E\u8BA4"} \xD7 ${qty} \u4EF6`),
+        h14("div", { className: "fshop-caption" }, "\u4E0B\u4E00\u6B65\u8FDB\u5165\u7ED3\u7B97\u786E\u8BA4\uFF0C\u786E\u8BA4\u5730\u5740\u548C\u91D1\u989D\u540E\u624D\u751F\u6210\u8BA2\u5355\u3002")
       ),
       confirmLabel: "\u7ACB\u5373\u8D2D\u4E70",
       onConfirm: async () => {
@@ -4178,15 +5256,26 @@ function DetailPage(props) {
   };
   const customerServiceUrl = firstText(
     skuDetail && skuDetail.customerServiceUrl,
-    book && book.customerServiceUrl
+    book && book.customerServiceUrl,
+    detailCard && detailCard.customerServiceUrl
   );
+  const trust = detailCard && detailCard.trust || skuDetail && skuDetail.trust || product && product.trust || null;
+  const brandProfile = detailCard && detailCard.brandProfile || skuDetail && skuDetail.brandProfile || product && product.brandProfile || null;
+  const groupedParams = detailCard && Array.isArray(detailCard.groupedParams) && detailCard.groupedParams.length ? detailCard.groupedParams : [];
+  const priceSamples = detailCard && Array.isArray(detailCard.priceSamples) && detailCard.priceSamples.length ? detailCard.priceSamples : skuDetail && Array.isArray(skuDetail.priceSamples) && skuDetail.priceSamples.length ? skuDetail.priceSamples : product && Array.isArray(product.priceSamples) ? product.priceSamples : [];
+  const matchPercent = detailCard && typeof detailCard.matchPercent === "number" ? detailCard.matchPercent : product && typeof product.matchPercent === "number" ? product.matchPercent : null;
+  const hitTags = detailCard && Array.isArray(detailCard.hitTags) && detailCard.hitTags.length ? detailCard.hitTags : product && Array.isArray(product.hitTags) ? product.hitTags : [];
+  const caveat = firstText(detailCard && detailCard.caveat, product && product.caveat);
+  const regulatoryEvidence = detailCard && Array.isArray(detailCard.regulatoryEvidence) && detailCard.regulatoryEvidence.length ? detailCard.regulatoryEvidence : skuDetail && Array.isArray(skuDetail.regulatoryEvidence) && skuDetail.regulatoryEvidence.length ? skuDetail.regulatoryEvidence : product && Array.isArray(product.regulatoryEvidence) ? product.regulatoryEvidence : [];
+  const reviews = detailCard && detailCard.reviews || skuDetail && skuDetail.reviews || null;
+  const citations = detailCard && Array.isArray(detailCard.citations) && detailCard.citations.length ? detailCard.citations : product && Array.isArray(product.citations) ? product.citations : [];
   const customerValues = {
     scene: "product",
     goodsId: goodsId || null,
     skuId: activeSkuId,
     title: displayTitle
   };
-  React13.useEffect(() => {
+  React15.useEffect(() => {
     if (!enabled2 || customerLink || customerServiceUrl) return;
     if (!goodsId && !activeSkuId) return;
     prefetchCustomerService(controller, customerValues);
@@ -4261,24 +5350,24 @@ function DetailPage(props) {
       openCustomerService();
     }).catch((error) => setNote(error instanceof Error ? error.message : String(error)));
   };
-  const footer = h12(
+  const footer = h14(
     StickyBar,
     { note: note || (soldOut ? "\u8BE5\u89C4\u683C\u6682\u65F6\u7F3A\u8D27" : "\u4EF7\u683C\u4E0E\u5E93\u5B58\u4EE5\u5546\u57CE\u5B9E\u65F6\u9875\u9762\u4E3A\u51C6") },
-    h12(
+    h14(
       "div",
       { className: "fshop-row", style: { gap: 10 } },
-      h12(
+      h14(
         "div",
         { className: "fshop-stepper" },
-        h12("button", {
+        h14("button", {
           type: "button",
           className: "fshop-stepper__btn",
           disabled: qty <= 1,
           onClick: () => setQty((value) => Math.max(1, value - 1)),
           "aria-label": "\u51CF\u5C11\u6570\u91CF"
         }, "\u2212"),
-        h12("span", { className: "fshop-stepper__value" }, String(qty)),
-        h12("button", {
+        h14("span", { className: "fshop-stepper__value" }, String(qty)),
+        h14("button", {
           type: "button",
           className: "fshop-stepper__btn",
           disabled: qty >= 99,
@@ -4286,14 +5375,14 @@ function DetailPage(props) {
           "aria-label": "\u589E\u52A0\u6570\u91CF"
         }, "+")
       ),
-      h12(Button, {
+      h14(Button, {
         label: soldOut ? "\u5F53\u524D\u89C4\u683C\u7F3A\u8D27" : "\u52A0\u5165\u8D2D\u7269\u8F66",
         variant: "secondary",
         disabled: !canBuy || busy,
         onClick: () => addToCart(),
         style: { flex: "1 1 120px" }
       }),
-      h12(Button, {
+      h14(Button, {
         label: "\u7ACB\u5373\u8D2D\u4E70",
         variant: "primary",
         disabled: !canBuy || busy,
@@ -4303,23 +5392,23 @@ function DetailPage(props) {
     )
   );
   const skuGaveUp = !book && (skuAttempts.current.get(targetKey) || 0) >= 3;
-  const specCard = h12(
+  const specCard = h14(
     Card,
     { className: "fshop-sku-card" },
-    h12(
+    h14(
       "div",
       { className: "fshop-row--between" },
-      h12("div", { className: "fshop-h3" }, "\u9009\u62E9\u89C4\u683C"),
-      h12(
+      h14("div", { className: "fshop-h3" }, "\u9009\u62E9\u89C4\u683C"),
+      h14(
         "span",
         { className: "fshop-caption" },
         specs.length ? `${specs.length} \u4E2A\u89C4\u683C` : "\u89C4\u683C\u5F85\u6838\u5B9E"
       )
     ),
-    specs.length ? h12(
+    specs.length ? h14(
       "div",
       { className: "fshop-sku-grid" },
-      ...specs.map((sku) => h12(
+      ...specs.map((sku) => h14(
         "button",
         {
           type: "button",
@@ -4328,20 +5417,20 @@ function DetailPage(props) {
           disabled: sku.inventory === 0,
           onClick: () => selectSku(sku.skuId)
         },
-        h12("span", { className: "fshop-sku-chip__name" }, sku.spec || "\u9ED8\u8BA4\u89C4\u683C"),
-        h12(
+        h14("span", { className: "fshop-sku-chip__name" }, sku.spec || "\u9ED8\u8BA4\u89C4\u683C"),
+        h14(
           "span",
           { className: "fshop-sku-chip__meta" },
           sku.inventory === 0 ? "\u7F3A\u8D27" : sku.price || "\u4EF7\u683C\u5F85\u786E\u8BA4"
         ),
-        sku.isDefault ? h12("span", { className: "fshop-sku-chip__badge" }, "\u9ED8\u8BA4") : null
+        sku.isDefault ? h14("span", { className: "fshop-sku-chip__badge" }, "\u9ED8\u8BA4") : null
       ))
-    ) : h12(
+    ) : h14(
       "div",
       { className: "fshop-caption" },
       skuLoading ? "\u6B63\u5728\u52A0\u8F7D\u5B8C\u6574\u89C4\u683C\u2026" : skuGaveUp ? "\u89C4\u683C\u52A0\u8F7D\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5" : "\u5546\u57CE\u6682\u672A\u8FD4\u56DE\u53EF\u5207\u6362\u7684\u89C4\u683C\uFF0C\u5F53\u524D\u6309\u9875\u9762\u4EF7\u683C\u4E0B\u5355\u3002"
     ),
-    book && book.warning ? h12("div", { className: "fshop-caption" }, "\u53EA\u52A0\u8F7D\u5230\u5F53\u524D\u89C4\u683C\uFF0C\u6682\u4E0D\u80FD\u5207\u6362\u3002") : null
+    book && book.warning ? h14("div", { className: "fshop-caption" }, "\u53EA\u52A0\u8F7D\u5230\u5F53\u524D\u89C4\u683C\uFF0C\u6682\u4E0D\u80FD\u5207\u6362\u3002") : null
   );
   const detailParams = paramRowsFromParams(skuDetail ? skuDetail.params : null);
   const attributeParams = mergeParamRows(
@@ -4358,17 +5447,17 @@ function DetailPage(props) {
     detailRequested.current.delete(activeSkuId);
     void controller.skuDetail(activeSkuId);
   };
-  return h12(
+  return h14(
     PageShell,
     { footer },
-    h12(
+    h14(
       "div",
       { className: "fshop-cardpage__head fshop-v4" },
-      h12("div", { className: "fshop-cardpage__title" }, "\u5546\u54C1\u8BE6\u60C5"),
-      h12(
+      h14("div", { className: "fshop-cardpage__title" }, "\u5546\u54C1\u8BE6\u60C5"),
+      h14(
         "div",
         { className: "fshop-cardpage__actions" },
-        h12("button", {
+        h14("button", {
           type: "button",
           className: "mini-nav-btn",
           onClick: () => goBackOrHome(),
@@ -4376,147 +5465,204 @@ function DetailPage(props) {
         }, "\u8FD4\u56DE")
       )
     ),
-    displayImage ? h12(
+    displayImage ? h14(
       Card,
       { tone: "flush" },
-      h12(ImageBox, {
+      h14(ImageBox, {
         src: displayImage,
         alt: displayTitle,
         seed: goodsId || activeSkuId || displayTitle,
         className: "fshop-hero"
       })
     ) : null,
-    h12(
+    h14(
       Card,
       { style: { gap: 8 } },
-      h12(
+      h14(
         "div",
         { className: "fshop-row" },
-        product && product.score ? h12(Tag, { tone: "orange" }, `\u9700\u6C42\u5339\u914D ${product.score}/5`) : null,
-        availability ? h12(Tag, null, availability) : null,
-        displaySpec ? h12(Tag, null, displaySpec) : null
+        matchPercent !== null ? h14("span", { className: "fshop-match-pill" }, `\u5339\u914D ${matchPercent}%`) : product && product.score ? h14(Tag, { tone: "orange" }, `\u9700\u6C42\u5339\u914D ${product.score}/5`) : null,
+        ...hitTags.slice(0, 4).map((tag) => h14("span", { key: tag, className: "fshop-hit-tag" }, tag.startsWith("\u2713") ? tag : `\u2713 ${tag}`)),
+        availability ? h14(Tag, null, availability) : null,
+        displaySpec ? h14(Tag, null, displaySpec) : null
       ),
-      h12("div", { className: "fshop-h1" }, displayTitle),
-      product && product.subtitle ? h12("div", { className: "fshop-sub" }, product.subtitle) : null,
-      h12(
+      h14("div", { className: "fshop-h1" }, displayTitle),
+      product && product.subtitle ? h14("div", { className: "fshop-sub" }, product.subtitle) : null,
+      h14(
         "div",
         { className: "fshop-row--baseline" },
-        h12("span", { className: "fshop-price-lg" }, displayPrice || "\u4EF7\u683C\u5F85\u786E\u8BA4"),
-        originalPrice ? h12("span", { className: "fshop-product-card__strike" }, originalPrice) : null
+        h14("span", { className: "fshop-price-lg" }, displayPrice || "\u4EF7\u683C\u5F85\u786E\u8BA4"),
+        originalPrice ? h14("span", { className: "fshop-product-card__strike" }, originalPrice) : null
       ),
-      advantage && advantage.comparison ? h12(
+      advantage && advantage.comparison ? h14(
         "div",
         { className: "fshop-caption" },
         `\u540C\u89C4\u683C${advantage.platform ? advantage.platform : "\u5176\u4ED6\u5E73\u53F0"}\u53C2\u8003\u4EF7 ${advantage.comparison}${comparison.historical ? "\uFF08\u5386\u53F2\u62A5\u4EF7\uFF0C\u4EC5\u4F9B\u53C2\u8003\uFF09" : ""}`
       ) : null,
-      h12(
+      h14(
         "div",
         { className: "fshop-caption" },
         `${stockText}${brand ? ` \xB7 ${brand}` : ""}`
       ),
-      skuLoading ? h12("div", { className: "fshop-caption" }, "\u6B63\u5728\u83B7\u53D6\u89C4\u683C\u4E0E\u4EF7\u683C\u2026") : null
+      skuLoading ? h14("div", { className: "fshop-caption" }, "\u6B63\u5728\u83B7\u53D6\u89C4\u683C\u4E0E\u4EF7\u683C\u2026") : null
     ),
+    trust ? h14(TrustSection, { trust, customerServiceUrl: customerServiceUrl || null }) : null,
+    caveat ? h14("div", { className: "fshop-caveat-bar" }, h14("strong", null, "\u907F\u5751\u63D0\u9192\uFF1A"), renderWithCitations(caveat)) : null,
     specCard,
-    product && product.overview ? h12(
+    product && product.overview ? h14(
       Card,
       { tone: "soft" },
-      h12("div", { className: "fshop-h3" }, "\u5546\u54C1\u4ECB\u7ECD"),
-      h12("div", { className: "fshop-sub", style: { lineHeight: 1.7 } }, product.overview)
+      h14("div", { className: "fshop-h3" }, "\u5546\u54C1\u4ECB\u7ECD"),
+      h14("div", { className: "fshop-sub", style: { lineHeight: 1.7 } }, product.overview)
     ) : null,
-    product && product.reason ? h12(
+    product && product.reason ? h14(
       Card,
       null,
-      h12("div", { className: "fshop-h3" }, "\u4E3A\u4EC0\u4E48\u63A8\u8350"),
-      h12("div", { className: "fshop-sub", style: { lineHeight: 1.7 } }, product.reason)
+      h14("div", { className: "fshop-h3" }, "\u4E3A\u4EC0\u4E48\u63A8\u8350"),
+      h14("div", { className: "fshop-sub", style: { lineHeight: 1.7 } }, product.reason)
     ) : null,
-    skuDetail && skuDetail.productDocument ? h12(
+    skuDetail && skuDetail.productDocument ? h14(
       Card,
       { tone: "soft" },
-      h12(SectionHeader, {
+      h14(SectionHeader, {
         title: "\u5546\u54C1\u8D44\u6599",
-        aside: h12(Button, {
+        aside: h14(Button, {
           label: showDocument ? "\u6536\u8D77\u5B8C\u6574\u8D44\u6599" : "\u67E5\u770B\u5B8C\u6574\u8D44\u6599",
           variant: "ghost",
           size: "sm",
           onClick: () => setShowDocument((value) => !value)
         })
       }),
-      h12(
+      h14(
         "div",
         { className: "fshop-sub", style: { lineHeight: 1.7 } },
         documentSummary(skuDetail.productDocument)
       ),
-      showDocument ? h12("div", {
+      showDocument ? h14("div", {
         className: "fshop-product-doc fshop-sub",
         style: { lineHeight: 1.7, whiteSpace: "pre-wrap" }
       }, skuDetail.productDocument) : null
     ) : null,
-    allParams.length ? h12(
+    groupedParams.length ? h14(
       Card,
       null,
-      h12(SectionHeader, { title: "\u5546\u54C1\u53C2\u6570" }),
-      paramsPartial ? h12(
-        "div",
-        { className: "fshop-param-note" },
-        h12("span", null, "\u90E8\u5206\u53C2\u6570\u6765\u81EA\u5546\u54C1\u5217\u8868\uFF0C\u8BE6\u60C5\u5C1A\u672A\u8FD4\u56DE"),
-        h12(Button, { label: "\u91CD\u8BD5", variant: "ghost", size: "sm", onClick: retryParams })
-      ) : null,
-      h12(
+      h14(SectionHeader, { title: "\u5546\u54C1\u53C2\u6570" }),
+      h14(
         "div",
         { className: "fshop-stack fshop-stack--tight" },
-        ...visibleParams.map((param) => h12(Row, { key: param.name, label: param.name, value: param.value }))
+        ...groupedParams.map((grp, gIdx) => h14(
+          "div",
+          { key: `${grp.group}-${gIdx}`, className: "fshop-param-grp" },
+          h14("div", { className: "fshop-param-grp-t" }, grp.group),
+          h14(
+            "div",
+            { className: "fshop-param-grid" },
+            ...grp.items.map((p, pIdx) => h14("div", { key: `${p.label}-${pIdx}` }, h14("span", null, `${p.label}\uFF1A`), p.value))
+          )
+        ))
+      )
+    ) : allParams.length ? h14(
+      Card,
+      null,
+      h14(SectionHeader, { title: "\u5546\u54C1\u53C2\u6570" }),
+      paramsPartial ? h14(
+        "div",
+        { className: "fshop-param-note" },
+        h14("span", null, "\u90E8\u5206\u53C2\u6570\u6765\u81EA\u5546\u54C1\u5217\u8868\uFF0C\u8BE6\u60C5\u5C1A\u672A\u8FD4\u56DE"),
+        h14(Button, { label: "\u91CD\u8BD5", variant: "ghost", size: "sm", onClick: retryParams })
+      ) : null,
+      h14(
+        "div",
+        { className: "fshop-stack fshop-stack--tight" },
+        ...visibleParams.map((param) => h14(Row, { key: param.name, label: param.name, value: param.value }))
       ),
-      allParams.length > visibleParams.length ? h12(Button, {
+      allParams.length > visibleParams.length ? h14(Button, {
         label: `\u5C55\u5F00\u5168\u90E8 ${allParams.length} \u9879`,
         variant: "ghost",
         size: "sm",
         onClick: () => setShowAllParams(true)
       }) : null
-    ) : enabled2 && activeSkuId ? h12(
+    ) : enabled2 && activeSkuId ? h14(
       Card,
       null,
-      h12(SectionHeader, { title: "\u5546\u54C1\u53C2\u6570" }),
-      snapshot.error || skuGaveUp ? h12(
+      h14(SectionHeader, { title: "\u5546\u54C1\u53C2\u6570" }),
+      snapshot.error || skuGaveUp ? h14(
         "div",
         { className: "fshop-param-note" },
-        h12("span", null, "\u53C2\u6570\u52A0\u8F7D\u5931\u8D25"),
-        h12(Button, { label: "\u91CD\u8BD5", variant: "ghost", size: "sm", onClick: retryParams })
-      ) : h12("div", { className: "fshop-caption" }, "\u6B63\u5728\u52A0\u8F7D\u89C4\u683C\u53C2\u6570\u2026")
+        h14("span", null, "\u53C2\u6570\u52A0\u8F7D\u5931\u8D25"),
+        h14(Button, { label: "\u91CD\u8BD5", variant: "ghost", size: "sm", onClick: retryParams })
+      ) : h14("div", { className: "fshop-caption" }, "\u6B63\u5728\u52A0\u8F7D\u89C4\u683C\u53C2\u6570\u2026")
     ) : null,
-    h12(
+    brandProfile ? h14(
+      Card,
+      { tone: "soft" },
+      h14(SectionHeader, { title: `\u54C1\u724C\u80CC\u666F\u4E0E\u8D44\u8D28 \xB7 ${brandProfile.brandName || brand || "\u54C1\u724C"}` }),
+      brandProfile.summary ? h14("div", { className: "fshop-sub", style: { lineHeight: 1.65 } }, renderWithCitations(brandProfile.summary)) : null,
+      brandProfile.qualifications && brandProfile.qualifications.length ? h14(
+        "div",
+        { className: "fshop-p3-tags" },
+        ...brandProfile.qualifications.map((q, idx) => h14("span", { key: `${q}-${idx}`, className: "fshop-brand-tag" }, `\u2713 ${q}`))
+      ) : null,
+      h14("div", { className: "fshop-caption" }, "\u8BF4\u660E\uFF1A\u54C1\u724C\u8D44\u8D28\u4EC5\u4EE3\u8868\u54C1\u724C\u5B9E\u529B\uFF0C\u4E0D\u7B49\u540C\u4E8E\u5355\u6B3E\u5546\u54C1\u529F\u6548\u3002")
+    ) : null,
+    priceSamples.length ? h14(PriceSamplesBox, { samples: priceSamples }) : h14(
       Card,
       null,
-      h12(SectionHeader, { title: "\u540C\u89C4\u683C\u6BD4\u4EF7" }),
-      advantage ? h12(
+      h14(SectionHeader, { title: "\u540C\u89C4\u683C\u6BD4\u4EF7" }),
+      advantage ? h14(
         "div",
         { className: "fshop-stack fshop-stack--tight" },
-        advantage.platform ? h12(Row, { label: "\u5BF9\u6BD4\u5E73\u53F0", value: advantage.platform }) : null,
-        advantage.current ? h12(Row, { label: "\u5546\u57CE\u4EF7", value: advantage.current }) : null,
-        advantage.comparison ? h12(Row, { label: "\u53C2\u8003\u4EF7", value: advantage.comparison }) : null,
-        advantage.saving ? h12(Row, {
+        advantage.platform ? h14(Row, { label: "\u5BF9\u6BD4\u5E73\u53F0", value: advantage.platform }) : null,
+        advantage.current ? h14(Row, { label: "\u5546\u57CE\u4EF7", value: advantage.current }) : null,
+        advantage.comparison ? h14(Row, { label: "\u53C2\u8003\u4EF7", value: advantage.comparison }) : null,
+        advantage.saving ? h14(Row, {
           label: comparison.historical ? "\u53EF\u7701\uFF08\u5386\u53F2\uFF09" : "\u9884\u8BA1\u53EF\u7701",
           value: advantage.saving,
           strong: !comparison.historical
         }) : null,
-        advantage.comparedAt ? h12(Row, { label: "\u91C7\u4EF7\u65F6\u95F4", value: advantage.comparedAt.slice(0, 10) }) : null,
-        h12(
+        advantage.comparedAt ? h14(Row, { label: "\u91C7\u4EF7\u65F6\u95F4", value: advantage.comparedAt.slice(0, 10) }) : null,
+        h14(
           "div",
           { className: "fshop-caption" },
           comparison.historical ? "\u8BE5\u62A5\u4EF7\u5DF2\u8FC7\u671F\uFF0C\u4EC5\u4F5C\u5386\u53F2\u53C2\u8003\u3002" : "\u6BD4\u4EF7\u6765\u81EA\u5546\u57CE\u8FD4\u56DE\u7684\u540C\u89C4\u683C\u62A5\u4EF7\u3002"
         ),
-        advantage.sourceUrl ? h12(Button, {
+        advantage.sourceUrl ? h14(Button, {
           label: "\u67E5\u770B\u6BD4\u4EF7\u6765\u6E90",
           variant: "soft",
           size: "sm",
           onClick: () => setNote(openExternal(advantage.sourceUrl))
         }) : null
-      ) : h12("div", { className: "fshop-sub" }, "\u6682\u65E0\u540C\u89C4\u683C\u6BD4\u4EF7")
+      ) : h14("div", { className: "fshop-sub" }, "\u6682\u65E0\u540C\u89C4\u683C\u6BD4\u4EF7")
     ),
-    goodsId || activeSkuId ? h12(
+    regulatoryEvidence.length ? h14(
       Card,
       null,
-      h12(SectionHeader, { title: "\u5546\u54C1\u4FE1\u606F" }),
-      h12(InfoGrid, {
+      h14(SectionHeader, { title: "\u76D1\u7BA1\u4E0E\u5B98\u65B9\u8BC1\u636E" }),
+      h14(
+        "ol",
+        { className: "fshop-ref-list" },
+        ...regulatoryEvidence.map((ev, idx) => h14(
+          "li",
+          { key: `${ev.publisher}-${idx}` },
+          h14("strong", null, ev.publisher),
+          "\uFF1A",
+          renderWithCitations(ev.summary),
+          ev.recordId ? `\uFF08${ev.recordId}\uFF09` : "",
+          ev.publicUrl ? h14("button", {
+            type: "button",
+            className: "fshop-p3-src-link",
+            onClick: () => setNote(openExternal(ev.publicUrl))
+          }, " \u516C\u5F00\u539F\u6587 \u2197") : null
+        ))
+      )
+    ) : null,
+    reviews ? h14(DetailReviewsSection, { reviews }) : null,
+    citations.length ? h14(CitationsSection, { citations, collapsible: true }) : null,
+    goodsId || activeSkuId ? h14(
+      Card,
+      null,
+      h14(SectionHeader, { title: "\u5546\u54C1\u4FE1\u606F" }),
+      h14(InfoGrid, {
         items: [
           goodsId ? { label: "\u5546\u54C1\u7F16\u53F7", value: goodsId } : null,
           activeSkuId ? { label: "\u89C4\u683C\u7F16\u53F7", value: activeSkuId } : null,
@@ -4524,37 +5670,54 @@ function DetailPage(props) {
         ].filter(Boolean)
       })
     ) : null,
-    h12(
+    h14(
       "div",
       { className: "fshop-row" },
-      h12(Button, {
+      h14(Button, {
         label: "\u5728\u7B5B\u7535\u5546\u57CE\u6253\u5F00",
         variant: "secondary",
         disabled: !url,
         onClick: () => setNote(openExternal(url))
       }),
-      h12(Button, { label: "\u590D\u5236\u94FE\u63A5", variant: "ghost", disabled: !url, onClick: () => setNote(copyText(url)) }),
-      h12(Button, {
+      h14(Button, {
+        label: askingAnalysis ? "\u5DF2\u53D1\u9001\u2026" : "AI \u67E5\u6210\u5206\u4E0E\u53E3\u7891",
+        variant: "secondary",
+        disabled: askingAnalysis,
+        onClick: () => {
+          const prompt = `\u5E2E\u6211\u6DF1\u5EA6\u6838\u9A8C\u300C${displayTitle}\u300D\u7684\u6210\u5206\u3001\u53E3\u7891\u548C\u5BA3\u4F20\u6709\u6CA1\u6709\u6C34\u5206`;
+          setAskingAnalysis(true);
+          void sendPromptToSession(props.sessionId, prompt).then((outcome) => {
+            if (outcome.ok) {
+              showToast("\u5DF2\u53D1\u9001\u81F3\u5DE6\u4FA7\u5BF9\u8BDD\uFF0C\u7A0D\u540E\u53F3\u4FA7\u5C55\u793A\u8C03\u7814\u62A5\u544A", "ok");
+            } else {
+              copyText(prompt);
+              showToast("\u5DF2\u590D\u5236\uFF0C\u7C98\u8D34\u5230\u5DE6\u4FA7\u5BF9\u8BDD\u53D1\u9001", "ok");
+            }
+          }).finally(() => setAskingAnalysis(false));
+        }
+      }),
+      h14(Button, { label: "\u590D\u5236\u94FE\u63A5", variant: "ghost", disabled: !url, onClick: () => setNote(copyText(url)) }),
+      h14(Button, {
         label: customerLink ? "\u6253\u5F00\u5BA2\u670D\u9875" : "\u8054\u7CFB\u5546\u5BB6\u5BA2\u670D",
         variant: "ghost",
         disabled: !enabled2,
         onClick: openCustomerService
       })
     ),
-    customerLink || customerAuthUrl || customerAnswer ? h12(
+    customerLink || customerAuthUrl || customerAnswer ? h14(
       Card,
       { tone: "soft" },
-      h12(SectionHeader, { title: "\u5546\u5BB6\u5BA2\u670D" }),
-      customerAnswer ? h12("div", { className: "fshop-sub", style: { whiteSpace: "pre-wrap", lineHeight: 1.65 } }, customerAnswer) : null,
-      h12(
+      h14(SectionHeader, { title: "\u5546\u5BB6\u5BA2\u670D" }),
+      customerAnswer ? h14("div", { className: "fshop-sub", style: { whiteSpace: "pre-wrap", lineHeight: 1.65 } }, customerAnswer) : null,
+      h14(
         "div",
         { className: "fshop-row" },
-        customerLink ? h12(Button, { label: "\u6253\u5F00\u5BA2\u670D\u9875", variant: "primary", size: "sm", onClick: () => setNote(openExternal(customerLink)) }) : null,
-        customerAuthUrl ? h12(Button, { label: "\u6253\u5F00\u6388\u6743\u9875", variant: "primary", size: "sm", onClick: () => setNote(openExternal(customerAuthUrl)) }) : null,
-        customerAuthUrl ? h12(Button, { label: "\u6211\u5DF2\u6388\u6743", variant: "secondary", size: "sm", onClick: completeCustomerAuth }) : null
+        customerLink ? h14(Button, { label: "\u6253\u5F00\u5BA2\u670D\u9875", variant: "primary", size: "sm", onClick: () => setNote(openExternal(customerLink)) }) : null,
+        customerAuthUrl ? h14(Button, { label: "\u6253\u5F00\u6388\u6743\u9875", variant: "primary", size: "sm", onClick: () => setNote(openExternal(customerAuthUrl)) }) : null,
+        customerAuthUrl ? h14(Button, { label: "\u6211\u5DF2\u6388\u6743", variant: "secondary", size: "sm", onClick: completeCustomerAuth }) : null
       )
     ) : null,
-    auth ? h12(AuthPrompt2, {
+    auth ? h14(AuthPrompt2, {
       auth,
       busy,
       onOpen: (target2) => setNote(openExternal(target2)),
@@ -4562,9 +5725,9 @@ function DetailPage(props) {
         void controller.authStatus();
       }
     }) : null,
-    snapshot.error ? h12(Notice, {
+    snapshot.error ? h14(Notice, {
       tone: "error",
-      action: h12(Button, {
+      action: h14(Button, {
         label: "\u91CD\u8BD5",
         variant: "secondary",
         size: "sm",
@@ -4577,7 +5740,7 @@ function DetailPage(props) {
 }
 
 // client/pages.tsx
-var h13 = React14.createElement;
+var h15 = React16.createElement;
 function prewarmEnabled() {
   try {
     if (typeof localStorage === "undefined") return true;
@@ -4615,22 +5778,22 @@ function openProductDetail(props, item, setNote) {
   });
 }
 function CommandError(props) {
-  return h13(
+  return h15(
     Notice,
     {
       tone: "error",
-      action: h13(
+      action: h15(
         "div",
         { className: "fshop-row", style: { gap: 6 } },
-        h13(Button, { label: "\u91CD\u8BD5", size: "sm", variant: "secondary", onClick: props.onRetry }),
-        h13(Button, { label: "\u5FFD\u7565", size: "sm", variant: "ghost", onClick: props.onDismiss })
+        h15(Button, { label: "\u91CD\u8BD5", size: "sm", variant: "secondary", onClick: props.onRetry }),
+        h15(Button, { label: "\u5FFD\u7565", size: "sm", variant: "ghost", onClick: props.onDismiss })
       )
     },
     props.text
   );
 }
 function Checkbox(props) {
-  return h13("button", {
+  return h15("button", {
     type: "button",
     role: "checkbox",
     "aria-checked": props.checked,
@@ -4668,13 +5831,13 @@ function CartPage(props) {
   const rev = commerceRev(view);
   const auth = authOf(view, snapshot);
   const busy = snapshot.pending.length > 0;
-  const [note, setNote] = React14.useState("");
-  const autoLoaded = React14.useRef(false);
-  React14.useEffect(() => {
+  const [note, setNote] = React16.useState("");
+  const autoLoaded = React16.useRef(false);
+  React16.useEffect(() => {
     controller.bind(props.sessionId, rev);
     if (view && view.commerce) controller.syncProjection(view.commerce);
   }, [props.sessionId, rev, view && view.commerce ? view.commerce.updatedAt : null]);
-  React14.useEffect(() => {
+  React16.useEffect(() => {
     const refresh = () => {
       if (!hasStale("cart") || !enabled2 || busy || authBlocked(snapshot, view)) return;
       takeStale("cart");
@@ -4683,7 +5846,7 @@ function CartPage(props) {
     refresh();
     return subscribeStale(refresh);
   }, [props.sessionId, enabled2, busy, snapshot.auth, view && view.commerce ? view.commerce.authOff : null]);
-  React14.useEffect(() => {
+  React16.useEffect(() => {
     if (autoLoaded.current || snapshot.cart || projectionCart || !enabled2 || busy || authBlocked(snapshot, view)) return;
     autoLoaded.current = true;
     void controller.refreshCart().then((outcome) => {
@@ -4691,16 +5854,16 @@ function CartPage(props) {
     });
   }, [projectionCart, snapshot.cart, enabled2, busy, snapshot.pending.length, snapshot.auth, view && view.commerce ? view.commerce.authOff : null]);
   const recentOrderSn = view && view.commerce ? recentCreatedOrderSn(view.commerce) : "";
-  const recentChecked = React14.useRef(false);
-  React14.useEffect(() => {
+  const recentChecked = React16.useRef(false);
+  React16.useEffect(() => {
     if (!recentOrderSn || recentChecked.current || !enabled2 || busy || authBlocked(snapshot, view)) return;
     recentChecked.current = true;
     void controller.refreshCart();
   }, [recentOrderSn, enabled2, busy, snapshot.auth, view && view.commerce ? view.commerce.authOff : null]);
   const cart = isSignedOut(snapshot) ? null : snapshot.cart || projectionCart;
   const stockMap = snapshot.cartStock && snapshot.cartStock.stock ? snapshot.cartStock.stock : {};
-  const stockLoaded = React14.useRef(false);
-  React14.useEffect(() => {
+  const stockLoaded = React16.useRef(false);
+  React16.useEffect(() => {
     if (stockLoaded.current || !cart || !enabled2 || busy || authBlocked(snapshot, view)) return;
     stockLoaded.current = true;
     void controller.cartStock().then((outcome) => {
@@ -4723,16 +5886,16 @@ function CartPage(props) {
     run(() => controller.selectAll(target, cart ? cart.items.map((item) => item.skuId) : [], cart));
   };
   const openProduct = (item) => openProductDetail(props, item, setNote);
-  const notices = h13(
-    React14.Fragment,
+  const notices = h15(
+    React16.Fragment,
     null,
-    authBlocked(snapshot, view) || Boolean(auth) ? h13(AuthPrompt, {
+    authBlocked(snapshot, view) || Boolean(auth) ? h15(AuthPrompt, {
       auth: snapshot.auth || auth,
       busy,
       onOpen: (target) => setNote(openExternal(target)),
       onConfirm: () => run(() => controller.authStatus())
     }) : null,
-    snapshot.error ? h13(CommandError, {
+    snapshot.error ? h15(CommandError, {
       text: snapshot.error,
       onDismiss: () => controller.clearError(),
       onRetry: () => run(() => controller.retryLast())
@@ -4742,24 +5905,24 @@ function CartPage(props) {
   const nav = [];
   if (!cart) {
     if (authBlocked(snapshot, view)) {
-      return h13(CardShell, { title: "\u8D2D\u7269\u8F66", nav }, notices);
+      return h15(CardShell, { title: "\u8D2D\u7269\u8F66", nav }, notices);
     }
-    return h13(
+    return h15(
       CardShell,
       { title: "\u8D2D\u7269\u8F66", nav },
-      h13("div", { className: "card-empty" }, "\u8D2D\u7269\u8F66\u8FD8\u6CA1\u6709\u6570\u636E\uFF1B\u4ECE\u5546\u54C1\u5361\u52A0\u5165\u8D2D\u7269\u8F66\u540E\uFF0C\u8FD9\u91CC\u4F1A\u663E\u793A\u660E\u7EC6\u3002"),
-      h13(Button, { label: "\u52A0\u8F7D\u8D2D\u7269\u8F66", variant: "primary", disabled: !enabled2 || busy, onClick: () => run(() => controller.refreshCart()) }),
-      note ? h13("div", { className: "fshop-caption" }, note) : null
+      h15("div", { className: "card-empty" }, "\u8D2D\u7269\u8F66\u8FD8\u6CA1\u6709\u6570\u636E\uFF1B\u4ECE\u5546\u54C1\u5361\u52A0\u5165\u8D2D\u7269\u8F66\u540E\uFF0C\u8FD9\u91CC\u4F1A\u663E\u793A\u660E\u7EC6\u3002"),
+      h15(Button, { label: "\u52A0\u8F7D\u8D2D\u7269\u8F66", variant: "primary", disabled: !enabled2 || busy, onClick: () => run(() => controller.refreshCart()) }),
+      note ? h15("div", { className: "fshop-caption" }, note) : null
     );
   }
   if (cart.status === "unavailable") {
-    return h13(
+    return h15(
       CardShell,
       { title: "\u8D2D\u7269\u8F66", nav },
       notices,
-      h13("div", { className: "card-empty" }, "\u7B5B\u7535\u6CA1\u6709\u8FD4\u56DE\u53EF\u7528\u8D2D\u7269\u8F66\u5FEB\u7167\uFF0C\u8BF7\u7A0D\u540E\u91CD\u65B0\u67E5\u8BE2\u3002"),
-      h13(Button, { label: "\u91CD\u65B0\u67E5\u8BE2", variant: "primary", disabled: !enabled2 || busy, onClick: () => run(() => controller.refreshCart()) }),
-      note ? h13("div", { className: "fshop-caption" }, note) : null
+      h15("div", { className: "card-empty" }, "\u7B5B\u7535\u6CA1\u6709\u8FD4\u56DE\u53EF\u7528\u8D2D\u7269\u8F66\u5FEB\u7167\uFF0C\u8BF7\u7A0D\u540E\u91CD\u65B0\u67E5\u8BE2\u3002"),
+      h15(Button, { label: "\u91CD\u65B0\u67E5\u8BE2", variant: "primary", disabled: !enabled2 || busy, onClick: () => run(() => controller.refreshCart()) }),
+      note ? h15("div", { className: "fshop-caption" }, note) : null
     );
   }
   const allChecked = cart.items.length > 0 && cart.items.every((item) => item.checked);
@@ -4768,11 +5931,11 @@ function CartPage(props) {
   const requestRemove = (item) => {
     requestConfirm({
       title: "\u4E8C\u6B21\u786E\u8BA4",
-      message: h13(
+      message: h15(
         "div",
         null,
         "\u786E\u5B9A\u8981\u4ECE\u300C\u8D2D\u7269\u8F66\u300D\u79FB\u9664 ",
-        h13("strong", null, `${item.title}\uFF08${prettySpec(item.spec) || "\u9ED8\u8BA4\u89C4\u683C"}\uFF09`),
+        h15("strong", null, `${item.title}\uFF08${prettySpec(item.spec) || "\u9ED8\u8BA4\u89C4\u683C"}\uFF09`),
         " \u5417\uFF1F"
       ),
       confirmLabel: "\u786E\u8BA4\u79FB\u9664",
@@ -4802,56 +5965,56 @@ function CartPage(props) {
     const pending = snapshot.pending.some((value) => value.includes(item.skuId));
     const stock = stockMap[item.skuId];
     const soldOut = stock && stock.stock === 0;
-    return h13(
+    return h15(
       "div",
       { key: item.skuId, className: "tx-row" },
-      h13("button", {
+      h15("button", {
         type: "button",
         className: `tx-check${item.checked ? " on" : ""}`,
         "aria-label": "\u52FE\u9009\u7ED3\u7B97",
         disabled: !enabled2 || busy || soldOut,
         onClick: () => run(() => controller.toggle(item.skuId, !item.checked, cart))
       }, item.checked ? "\u2713" : ""),
-      h13(
+      h15(
         "div",
         { className: "fm-thumb-sm" },
-        item.thumbnail ? h13("img", { src: item.thumbnail, alt: item.title, className: "fshop-fm-thumb-img" }) : null
+        item.thumbnail ? h15("img", { src: item.thumbnail, alt: item.title, className: "fshop-fm-thumb-img" }) : null
       ),
-      h13(
+      h15(
         "div",
         { style: { flex: 1, minWidth: 0 } },
-        h13("button", {
+        h15("button", {
           type: "button",
           style: { fontSize: 13, fontWeight: 600, border: 0, background: "none", padding: 0, textAlign: "left", cursor: "pointer", color: "inherit" },
           onClick: () => openProduct(item)
         }, item.title),
-        h13(
+        h15(
           "div",
           { style: { fontSize: 12, color: "var(--fshop-faint-2)" } },
           `${[prettySpec(item.spec), item.price ? `\u5355\u4EF7 ${item.price}` : ""].filter(Boolean).join(" \xB7 ")}`
         ),
-        soldOut ? h13("div", { className: "fshop-caption", style: { color: "var(--fshop-red, #c4382f)" } }, "\u7F3A\u8D27") : null
+        soldOut ? h15("div", { className: "fshop-caption", style: { color: "var(--fshop-red, #c4382f)" } }, "\u7F3A\u8D27") : null
       ),
-      h13(
+      h15(
         "div",
         { style: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 } },
-        h13(
+        h15(
           "div",
           { className: "tx-qty" },
-          h13("button", { type: "button", disabled: !enabled2 || busy || pending, onClick: () => changeQuantity(item, -1), "aria-label": "\u51CF\u5C11\u6570\u91CF" }, "\u2212"),
-          h13("span", null, String(item.quantity || 0)),
-          h13("button", { type: "button", disabled: !enabled2 || busy || pending, onClick: () => changeQuantity(item, 1), "aria-label": "\u589E\u52A0\u6570\u91CF" }, "+")
+          h15("button", { type: "button", disabled: !enabled2 || busy || pending, onClick: () => changeQuantity(item, -1), "aria-label": "\u51CF\u5C11\u6570\u91CF" }, "\u2212"),
+          h15("span", null, String(item.quantity || 0)),
+          h15("button", { type: "button", disabled: !enabled2 || busy || pending, onClick: () => changeQuantity(item, 1), "aria-label": "\u589E\u52A0\u6570\u91CF" }, "+")
         ),
-        subtotalOf(item) ? h13("div", { style: { fontSize: 12, fontWeight: 650 } }, subtotalOf(item)) : null,
-        h13("button", { type: "button", className: "fm-src", onClick: () => requestRemove(item) }, "\u79FB\u9664")
+        subtotalOf(item) ? h15("div", { style: { fontSize: 12, fontWeight: 650 } }, subtotalOf(item)) : null,
+        h15("button", { type: "button", className: "fm-src", onClick: () => requestRemove(item) }, "\u79FB\u9664")
       )
     );
   };
-  return h13(
+  return h15(
     CardShell,
     {
       title: "\u8D2D\u7269\u8F66",
-      aside: h13("button", {
+      aside: h15("button", {
         type: "button",
         className: "mini-nav-btn",
         disabled: !enabled2 || busy,
@@ -4860,41 +6023,41 @@ function CartPage(props) {
       nav
     },
     notices,
-    h13(
+    h15(
       "article",
       { className: "fm-card" },
-      h13(
+      h15(
         "div",
         { className: "tx-selectall" },
-        h13("button", {
+        h15("button", {
           type: "button",
           className: `tx-check${allChecked ? " on" : ""}`,
           "aria-label": allChecked ? "\u53D6\u6D88\u5168\u9009" : "\u5168\u9009",
           disabled: !enabled2 || busy,
           onClick: () => run(() => controller.selectAll(!allChecked, cart.items.map((item) => item.skuId), cart))
         }, allChecked ? "\u2713" : ""),
-        h13("span", { className: "tx-selectall__label" }, "\u5168\u9009"),
-        h13("span", { className: "fm-status-pill" }, `\u5DF2\u9009 ${cart.counts.selectedKinds} \u6B3E / ${cart.counts.selectedQuantity} \u4EF6`)
+        h15("span", { className: "tx-selectall__label" }, "\u5168\u9009"),
+        h15("span", { className: "fm-status-pill" }, `\u5DF2\u9009 ${cart.counts.selectedKinds} \u6B3E / ${cart.counts.selectedQuantity} \u4EF6`)
       ),
-      h13("div", null, ...cart.items.map(row)),
-      h13(
+      h15("div", null, ...cart.items.map(row)),
+      h15(
         "div",
         { className: "tx-fees" },
-        h13("div", { className: "tx-fee-line" }, h13("span", null, "\u5DF2\u9009\u5546\u54C1\u5C0F\u8BA1"), h13("strong", null, total || "\u2014")),
-        h13("div", { style: { fontSize: 11.5, color: "var(--fshop-faint)" } }, "\u4F18\u60E0\u4E0E\u8FD0\u8D39\u5728\u63D0\u4EA4\u8BA2\u5355\u524D\u786E\u8BA4\u3002")
+        h15("div", { className: "tx-fee-line" }, h15("span", null, "\u5DF2\u9009\u5546\u54C1\u5C0F\u8BA1"), h15("strong", null, total || "\u2014")),
+        h15("div", { style: { fontSize: 11.5, color: "var(--fshop-faint)" } }, "\u4F18\u60E0\u4E0E\u8FD0\u8D39\u5728\u63D0\u4EA4\u8BA2\u5355\u524D\u786E\u8BA4\u3002")
       ),
-      h13(
+      h15(
         "div",
         { className: "fm-footer" },
-        h13("button", {
+        h15("button", {
           type: "button",
           className: "fm-src",
           onClick: () => setNote(openExternal(storeLink ? storeLink.href : null))
         }, "\u6253\u5F00\u5B98\u65B9\u8D2D\u7269\u8F66\u9875 \u2197"),
-        h13(
+        h15(
           "div",
           { className: "fm-btns" },
-          h13("button", {
+          h15("button", {
             type: "button",
             className: "fm-btn fm-btn-main",
             disabled: cart.counts.selectedQuantity === 0 || !enabled2 || busy || soldOutSelected,
@@ -4911,7 +6074,7 @@ function CartPage(props) {
         )
       )
     ),
-    note ? h13("div", { className: "fshop-caption" }, note) : null
+    note ? h15("div", { className: "fshop-caption" }, note) : null
   );
 }
 function prettySpec(value) {
@@ -4948,27 +6111,27 @@ function AddressPage(props) {
   const rev = commerceRev(view);
   const auth = authOf(view, snapshot);
   const busy = snapshot.pending.length > 0;
-  const [note, setNote] = React14.useState("");
-  const [menuId, setMenuId] = React14.useState(null);
-  React14.useEffect(() => {
+  const [note, setNote] = React16.useState("");
+  const [menuId, setMenuId] = React16.useState(null);
+  React16.useEffect(() => {
     if (!menuId || typeof document === "undefined" || typeof document.addEventListener !== "function") return;
     const close = () => setMenuId(null);
     document.addEventListener("click", close);
     return () => document.removeEventListener("click", close);
   }, [menuId]);
-  const [confirmId, setConfirmId] = React14.useState(null);
-  const [formOpen, setFormOpen] = React14.useState(false);
-  const [editing, setEditing] = React14.useState(null);
-  const [form, setForm] = React14.useState({ name: "", mobile: "", detail: "", isDefault: true });
-  const [chain, setChain] = React14.useState([]);
-  const [regionEditing, setRegionEditing] = React14.useState(false);
-  const [formError, setFormError] = React14.useState("");
-  const [saving, setSaving] = React14.useState(false);
-  const autoLoaded = React14.useRef(false);
-  React14.useEffect(() => {
+  const [confirmId, setConfirmId] = React16.useState(null);
+  const [formOpen, setFormOpen] = React16.useState(false);
+  const [editing, setEditing] = React16.useState(null);
+  const [form, setForm] = React16.useState({ name: "", mobile: "", detail: "", isDefault: true });
+  const [chain, setChain] = React16.useState([]);
+  const [regionEditing, setRegionEditing] = React16.useState(false);
+  const [formError, setFormError] = React16.useState("");
+  const [saving, setSaving] = React16.useState(false);
+  const autoLoaded = React16.useRef(false);
+  React16.useEffect(() => {
     controller.bind(props.sessionId, rev);
   }, [props.sessionId, rev]);
-  React14.useEffect(() => {
+  React16.useEffect(() => {
     if (autoLoaded.current || commandAddresses || snapshot.addresses || !enabled2 || busy || authBlocked(snapshot, view)) return;
     autoLoaded.current = true;
     void controller.addressList().then((outcome) => {
@@ -5051,7 +6214,7 @@ function AddressPage(props) {
       if (depth > 0 && !regionLoaded(parentId)) break;
       const options = optionsFor(parentId);
       if (depth > 0 && options.length === 0) break;
-      regionSelects.push(h13(
+      regionSelects.push(h15(
         "select",
         {
           key: `region-${depth}`,
@@ -5060,8 +6223,8 @@ function AddressPage(props) {
           disabled: !enabled2 || busy || saving || depth === 0 && options.length === 0,
           onChange: (event) => pickRegion(depth, event.target.value)
         },
-        h13("option", { value: "" }, depth === 0 ? "\u9009\u62E9\u7701\u4EFD" : depth === 3 ? "\u9009\u62E9\u8857\u9053" : "\u9009\u62E9\u4E0B\u4E00\u7EA7"),
-        ...options.map((item) => h13("option", { key: item.id, value: item.id }, item.name))
+        h15("option", { value: "" }, depth === 0 ? "\u9009\u62E9\u7701\u4EFD" : depth === 3 ? "\u9009\u62E9\u8857\u9053" : "\u9009\u62E9\u4E0B\u4E00\u7EA7"),
+        ...options.map((item) => h15("option", { key: item.id, value: item.id }, item.name))
       ));
       if (!chain[depth]) break;
     }
@@ -5117,23 +6280,23 @@ function AddressPage(props) {
       else setNote("");
     });
   };
-  const formCard = formOpen ? h13(
+  const formCard = formOpen ? h15(
     Card,
     { className: "fshop-form" },
-    h13(
+    h15(
       "div",
       { className: "fshop-row--between" },
-      h13("div", { className: "fshop-h2" }, editing ? "\u7F16\u8F91\u6536\u8D27\u5730\u5740" : "\u65B0\u589E\u6536\u8D27\u5730\u5740"),
-      h13(Button, { label: "\u53D6\u6D88", variant: "ghost", size: "sm", disabled: saving, onClick: closeForm })
+      h15("div", { className: "fshop-h2" }, editing ? "\u7F16\u8F91\u6536\u8D27\u5730\u5740" : "\u65B0\u589E\u6536\u8D27\u5730\u5740"),
+      h15(Button, { label: "\u53D6\u6D88", variant: "ghost", size: "sm", disabled: saving, onClick: closeForm })
     ),
-    h13(
+    h15(
       "div",
       { className: "fshop-form-grid fshop-form-grid--two" },
-      h13(
+      h15(
         "label",
         { className: "fshop-field" },
-        h13("span", { className: "fshop-field__label" }, "\u6536\u4EF6\u4EBA"),
-        h13("input", {
+        h15("span", { className: "fshop-field__label" }, "\u6536\u4EF6\u4EBA"),
+        h15("input", {
           className: "fshop-input",
           value: form.name,
           maxLength: 20,
@@ -5142,11 +6305,11 @@ function AddressPage(props) {
           onChange: (event) => setForm((previous) => ({ ...previous, name: event.target.value }))
         })
       ),
-      h13(
+      h15(
         "label",
         { className: "fshop-field" },
-        h13("span", { className: "fshop-field__label" }, "\u624B\u673A\u53F7"),
-        h13("input", {
+        h15("span", { className: "fshop-field__label" }, "\u624B\u673A\u53F7"),
+        h15("input", {
           className: "fshop-input",
           value: form.mobile,
           inputMode: "numeric",
@@ -5157,15 +6320,15 @@ function AddressPage(props) {
         })
       )
     ),
-    h13(
+    h15(
       "div",
       { className: "fshop-field" },
-      h13("span", { className: "fshop-field__label" }, "\u5730\u533A"),
-      regionRequired ? h13("div", { className: "fshop-form-grid fshop-form-grid--two" }, ...regionSelects) : h13(
+      h15("span", { className: "fshop-field__label" }, "\u5730\u533A"),
+      regionRequired ? h15("div", { className: "fshop-form-grid fshop-form-grid--two" }, ...regionSelects) : h15(
         "div",
         { className: "fshop-row--between" },
-        h13("span", { className: "fshop-sub" }, addressRegionText(editing && editing.regionPath)),
-        h13(Button, {
+        h15("span", { className: "fshop-sub" }, addressRegionText(editing && editing.regionPath)),
+        h15(Button, {
           label: "\u66F4\u6362\u5730\u533A",
           variant: "ghost",
           size: "sm",
@@ -5177,13 +6340,13 @@ function AddressPage(props) {
           }
         })
       ),
-      regionRequired && chain.length > 0 && chain.length < 4 && !regionReady ? h13("span", { className: "fshop-caption" }, fourthLoaded ? "\u8BF7\u7EE7\u7EED\u9009\u62E9\u8857\u9053" : "\u6B63\u5728\u52A0\u8F7D\u5730\u533A\u6570\u636E\u2026") : null
+      regionRequired && chain.length > 0 && chain.length < 4 && !regionReady ? h15("span", { className: "fshop-caption" }, fourthLoaded ? "\u8BF7\u7EE7\u7EED\u9009\u62E9\u8857\u9053" : "\u6B63\u5728\u52A0\u8F7D\u5730\u533A\u6570\u636E\u2026") : null
     ),
-    h13(
+    h15(
       "label",
       { className: "fshop-field" },
-      h13("span", { className: "fshop-field__label" }, "\u8BE6\u7EC6\u5730\u5740"),
-      h13("input", {
+      h15("span", { className: "fshop-field__label" }, "\u8BE6\u7EC6\u5730\u5740"),
+      h15("input", {
         className: "fshop-input",
         value: form.detail,
         maxLength: 100,
@@ -5192,22 +6355,22 @@ function AddressPage(props) {
         onChange: (event) => setForm((previous) => ({ ...previous, detail: event.target.value }))
       })
     ),
-    h13(
+    h15(
       "label",
       { className: "fshop-row", style: { flexWrap: "nowrap", cursor: "pointer" } },
-      h13(Checkbox, {
+      h15(Checkbox, {
         checked: form.isDefault,
         disabled: saving,
         label: "\u8BBE\u4E3A\u9ED8\u8BA4\u5730\u5740",
         onChange: () => setForm((previous) => ({ ...previous, isDefault: !previous.isDefault }))
       }),
-      h13("span", { className: "fshop-sub" }, "\u8BBE\u4E3A\u9ED8\u8BA4\u5730\u5740")
+      h15("span", { className: "fshop-sub" }, "\u8BBE\u4E3A\u9ED8\u8BA4\u5730\u5740")
     ),
-    formError ? h13("div", { className: "fshop-form-error" }, formError) : null,
-    h13(
+    formError ? h15("div", { className: "fshop-form-error" }, formError) : null,
+    h15(
       "div",
       { className: "fshop-form-actions" },
-      h13(Button, {
+      h15(Button, {
         label: saving ? "\u4FDD\u5B58\u4E2D\u2026" : "\u4FDD\u5B58\u5730\u5740",
         variant: "primary",
         disabled: !enabled2 || busy || saving || regionRequired && !regionReady,
@@ -5215,18 +6378,18 @@ function AddressPage(props) {
           void submit();
         }
       }),
-      h13(Button, { label: "\u53D6\u6D88", variant: "secondary", disabled: saving, onClick: closeForm })
+      h15(Button, { label: "\u53D6\u6D88", variant: "secondary", disabled: saving, onClick: closeForm })
     )
   ) : null;
   const open = props.openTab || openSidebarTab;
   const deleteAddress = (address) => {
     requestConfirm({
       title: "\u5220\u9664\u6536\u8D27\u5730\u5740",
-      message: h13(
+      message: h15(
         "div",
         null,
         "\u786E\u5B9A\u5220\u9664 ",
-        h13("strong", null, `${address.name || "\u6536\u4EF6\u4EBA"} ${maskMobile(address.mobile)} ${addressRegionText(address.regionPath)} ${address.detail || ""}`.trim()),
+        h15("strong", null, `${address.name || "\u6536\u4EF6\u4EBA"} ${maskMobile(address.mobile)} ${addressRegionText(address.regionPath)} ${address.detail || ""}`.trim()),
         " \u5417\uFF1F\u5220\u9664\u540E\u4E0D\u53EF\u6062\u590D\u3002"
       ),
       confirmLabel: "\u786E\u8BA4\u5220\u9664",
@@ -5238,11 +6401,11 @@ function AddressPage(props) {
       }
     });
   };
-  return h13(
+  return h15(
     CardShell,
     {
       title: "\u6536\u8D27\u5730\u5740",
-      aside: h13("button", {
+      aside: h15("button", {
         type: "button",
         className: "mini-nav-btn",
         disabled: !enabled2 || busy,
@@ -5250,50 +6413,50 @@ function AddressPage(props) {
       }, "\u5237\u65B0"),
       nav: []
     },
-    authBlocked(snapshot, view) || Boolean(auth) ? h13(AuthPrompt, {
+    authBlocked(snapshot, view) || Boolean(auth) ? h15(AuthPrompt, {
       auth: snapshot.auth || auth,
       busy,
       onOpen: (target) => setNote(openExternal(target)),
       onConfirm: () => run(() => controller.authStatus())
     }) : null,
-    snapshot.error ? h13(CommandError, { text: snapshot.error, onDismiss: () => controller.clearError(), onRetry: () => run(() => controller.retryLast()) }) : null,
-    enabled2 ? null : h13("div", { className: "fshop-caption" }, "\u547D\u4EE4\u901A\u9053\u672A\u542F\u7528\uFF1A\u5730\u5740\u64CD\u4F5C\u5DF2\u7981\u7528\uFF0C\u8BF7\u5728\u5BF9\u8BDD\u91CC\u64CD\u4F5C\u3002"),
-    h13(
+    snapshot.error ? h15(CommandError, { text: snapshot.error, onDismiss: () => controller.clearError(), onRetry: () => run(() => controller.retryLast()) }) : null,
+    enabled2 ? null : h15("div", { className: "fshop-caption" }, "\u547D\u4EE4\u901A\u9053\u672A\u542F\u7528\uFF1A\u5730\u5740\u64CD\u4F5C\u5DF2\u7981\u7528\uFF0C\u8BF7\u5728\u5BF9\u8BDD\u91CC\u64CD\u4F5C\u3002"),
+    h15(
       "article",
       { className: "fm-card" },
-      h13(
+      h15(
         "div",
         { className: "tx-hd" },
-        h13("h3", null, "\u6211\u7684\u6536\u8D27\u5730\u5740")
+        h15("h3", null, "\u6211\u7684\u6536\u8D27\u5730\u5740")
       ),
-      h13(
+      h15(
         "div",
         { className: "fshop-caption" },
         "\u9ED8\u8BA4\u5730\u5740\u4F1A\u540C\u6B65\u5230\u7B5B\u7535\u8D26\u6237\uFF1B\u5177\u4F53\u8FD9\u4E00\u5355\u7528\u54EA\u4E2A\u5730\u5740\uFF0C\u5728\u300C\u786E\u8BA4\u8BA2\u5355\u300D\u9875\u9009\u62E9\u3002"
       ),
-      ordered.length ? h13(
+      ordered.length ? h15(
         "div",
         { style: { display: "flex", flexDirection: "column", gap: 8 } },
-        ...ordered.map((address, index) => h13(
+        ...ordered.map((address, index) => h15(
           "div",
           { key: address.addressId, className: "addr-item" },
-          h13(
+          h15(
             "div",
             { className: "addr-item__hd" },
-            h13(
+            h15(
               "div",
               { className: "addr-item__who" },
-              h13("strong", null, `${index + 1}. ${address.name || "\u6536\u4EF6\u4EBA"}`),
-              h13("span", { className: "addr-item__mobile" }, maskMobile(address.mobile))
+              h15("strong", null, `${index + 1}. ${address.name || "\u6536\u4EF6\u4EBA"}`),
+              h15("span", { className: "addr-item__mobile" }, maskMobile(address.mobile))
             ),
-            h13(
+            h15(
               "div",
               { className: "addr-item__side" },
-              address.isDefault ? h13("span", { className: "fm-chip" }, "\u9ED8\u8BA4\u5730\u5740") : null,
-              h13(
+              address.isDefault ? h15("span", { className: "fm-chip" }, "\u9ED8\u8BA4\u5730\u5740") : null,
+              h15(
                 "div",
                 { className: "addr-item__menu" },
-                h13("button", {
+                h15("button", {
                   type: "button",
                   className: "addr-more",
                   "aria-label": "\u66F4\u591A\u64CD\u4F5C",
@@ -5304,14 +6467,14 @@ function AddressPage(props) {
                     setMenuId(menuId === address.addressId ? null : address.addressId);
                   }
                 }, "\u22EF"),
-                h13(
+                h15(
                   "div",
                   {
                     className: `addr-menu${menuId === address.addressId ? " is-open" : ""}`,
                     role: "menu",
                     hidden: menuId !== address.addressId
                   },
-                  address.isDefault ? null : h13("button", {
+                  address.isDefault ? null : h15("button", {
                     type: "button",
                     role: "menuitem",
                     onClick: () => {
@@ -5319,7 +6482,7 @@ function AddressPage(props) {
                       run(() => controller.addressDefault(address.addressId));
                     }
                   }, "\u8BBE\u4E3A\u9ED8\u8BA4"),
-                  h13("button", {
+                  h15("button", {
                     type: "button",
                     role: "menuitem",
                     onClick: () => {
@@ -5327,7 +6490,7 @@ function AddressPage(props) {
                       openEdit(address);
                     }
                   }, "\u7F16\u8F91"),
-                  h13("button", {
+                  h15("button", {
                     type: "button",
                     role: "menuitem",
                     className: "is-danger",
@@ -5340,35 +6503,35 @@ function AddressPage(props) {
               )
             )
           ),
-          h13(
+          h15(
             "div",
             { className: "addr-item__line" },
             [addressRegionText(address.regionPath), address.detail].filter(Boolean).join(" ") || "\u5730\u5740\u5F85\u8865\u5145"
           )
         ))
-      ) : h13("div", { className: "card-empty" }, "\u8FD8\u6CA1\u6709\u6536\u8D27\u5730\u5740\uFF1B\u53EF\u4EE5\u5728\u4E0B\u9762\u65B0\u589E\uFF0C\u6216\u53BB\u5546\u57CE\u300C\u6211\u7684 - \u6536\u8D27\u5730\u5740\u300D\u7EF4\u62A4\u3002"),
+      ) : h15("div", { className: "card-empty" }, "\u8FD8\u6CA1\u6709\u6536\u8D27\u5730\u5740\uFF1B\u53EF\u4EE5\u5728\u4E0B\u9762\u65B0\u589E\uFF0C\u6216\u53BB\u5546\u57CE\u300C\u6211\u7684 - \u6536\u8D27\u5730\u5740\u300D\u7EF4\u62A4\u3002"),
       formCard,
-      h13(
+      h15(
         "div",
         { className: "fm-footer" },
-        h13("button", {
+        h15("button", {
           type: "button",
           className: "fm-src",
           onClick: () => setNote(openExternal("https://m.filtalgo.com"))
         }, "\u6253\u5F00\u5B98\u65B9\u5730\u5740\u7BA1\u7406\u9875\u624B\u52A8\u586B\u5199 \u2197"),
-        h13(
+        h15(
           "div",
           { className: "fm-btns" },
-          h13("button", { type: "button", className: "fm-btn fm-btn-main", disabled: !enabled2 || busy || formOpen, onClick: openCreate }, "\u65B0\u589E\u6536\u8D27\u5730\u5740")
+          h15("button", { type: "button", className: "fm-btn fm-btn-main", disabled: !enabled2 || busy || formOpen, onClick: openCreate }, "\u65B0\u589E\u6536\u8D27\u5730\u5740")
         )
       ),
-      note ? h13("div", { className: "fshop-caption" }, note) : null,
+      note ? h15("div", { className: "fshop-caption" }, note) : null,
       // The page has no header back button; a shopper who arrived from checkout still needs a
       // one-click way back into that (already prepared) checkout session.
-      previousRoute() === "checkout" ? h13(
+      previousRoute() === "checkout" ? h15(
         "div",
         { className: "fshop-home-quick__row" },
-        h13(Button, { label: "\u8FD4\u56DE\u786E\u8BA4\u8BA2\u5355", variant: "secondary", onClick: () => goBack2() })
+        h15(Button, { label: "\u8FD4\u56DE\u786E\u8BA4\u8BA2\u5355", variant: "secondary", onClick: () => goBack2() })
       ) : null
     )
   );
@@ -5482,44 +6645,44 @@ function OrderDetailView(props) {
   const actions = [];
   if (!closed) {
     if (isUnpaid(order.rawStatus) && props.onVerifyPayment) {
-      actions.push(h13(Button, { key: "verify", label: "\u6838\u5B9E\u652F\u4ED8", variant: "secondary", onClick: props.onVerifyPayment }));
+      actions.push(h15(Button, { key: "verify", label: "\u6838\u5B9E\u652F\u4ED8", variant: "secondary", onClick: props.onVerifyPayment }));
     }
     if ((flags.logistics || awaitingShipment) && props.onOpenSection) {
-      actions.push(h13(Button, { key: "logistics", label: "\u67E5\u770B\u7269\u6D41", variant: "secondary", onClick: () => props.onOpenSection && props.onOpenSection("logistics") }));
+      actions.push(h15(Button, { key: "logistics", label: "\u67E5\u770B\u7269\u6D41", variant: "secondary", onClick: () => props.onOpenSection && props.onOpenSection("logistics") }));
     }
     if ((flags.afterSale || awaitingShipment) && props.onOpenSection) {
-      actions.push(h13(Button, { key: "after-sale", label: "\u552E\u540E/\u9000\u8D27", variant: "secondary", onClick: () => props.onOpenSection && props.onOpenSection("after-sale") }));
+      actions.push(h15(Button, { key: "after-sale", label: "\u552E\u540E/\u9000\u8D27", variant: "secondary", onClick: () => props.onOpenSection && props.onOpenSection("after-sale") }));
     }
     if (flags.cancel && props.onCancel) {
-      actions.push(h13(Button, { key: "cancel", label: "\u53D6\u6D88\u8BA2\u5355", variant: "danger", onClick: props.onCancel }));
+      actions.push(h15(Button, { key: "cancel", label: "\u53D6\u6D88\u8BA2\u5355", variant: "danger", onClick: props.onCancel }));
     }
   }
   if (props.onCustomerService) {
-    actions.push(h13(Button, { key: "customer", label: "\u8054\u7CFB\u5BA2\u670D", variant: "secondary", disabled: !props.enabled, onClick: props.onCustomerService }));
+    actions.push(h15(Button, { key: "customer", label: "\u8054\u7CFB\u5BA2\u670D", variant: "secondary", disabled: !props.enabled, onClick: props.onCustomerService }));
   }
   const officialUrl = officialOrderUrl(order);
-  const officialLink = officialUrl ? h13(Button, { key: "official", label: "\u5B98\u65B9\u8BA2\u5355\u8BE6\u60C5 \u2197", variant: "ghost", onClick: () => openExternal(officialUrl) }) : null;
-  const actionRow = officialLink || actions.length ? h13(
+  const officialLink = officialUrl ? h15(Button, { key: "official", label: "\u5B98\u65B9\u8BA2\u5355\u8BE6\u60C5 \u2197", variant: "ghost", onClick: () => openExternal(officialUrl) }) : null;
+  const actionRow = officialLink || actions.length ? h15(
     "div",
     { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" } },
     officialLink,
-    actions.length ? h13(
+    actions.length ? h15(
       "div",
       { className: "fshop-row", style: { gap: 8, flexWrap: "wrap", marginLeft: "auto", justifyContent: "flex-end" } },
       ...actions
     ) : null
   ) : null;
   const statusLabel2 = order.status || "\u672A\u77E5\u72B6\u6001";
-  const payHero = !closed && isUnpaid(order.rawStatus) && props.onPay ? h13(
+  const payHero = !closed && isUnpaid(order.rawStatus) && props.onPay ? h15(
     "div",
     { className: "fm-pay-hero" },
-    h13(
+    h15(
       "div",
       { className: "fm-pay-hero__amount" },
-      h13("span", null, "\u5E94\u4ED8\u91D1\u989D"),
-      h13("strong", null, amount)
+      h15("span", null, "\u5E94\u4ED8\u91D1\u989D"),
+      h15("strong", null, amount)
     ),
-    h13(Button, {
+    h15(Button, {
       label: "\u53BB\u652F\u4ED8 \u203A",
       variant: "primary",
       onClick: props.onPay
@@ -5531,36 +6694,36 @@ function OrderDetailView(props) {
     order.paymentMethod ? `\u652F\u4ED8\u65B9\u5F0F\uFF1A${order.paymentMethod}` : "",
     address ? `\u6536\u8D27\u4FE1\u606F\uFF1A${address.name || "\u6536\u4EF6\u4EBA"} ${maskMobile(address.mobile)} ${address.regionPath || ""} ${address.detail || ""}` : ""
   ].filter(Boolean);
-  return h13(
+  return h15(
     CardShell,
     {
       title: "\u8BA2\u5355\u8BE6\u60C5",
       onBack: props.onBack,
       nav: []
     },
-    props.note ? h13("div", { className: "fshop-caption" }, props.note) : null,
-    h13(
+    props.note ? h15("div", { className: "fshop-caption" }, props.note) : null,
+    h15(
       "article",
       { className: "fm-card is-primary" },
-      h13(
+      h15(
         "div",
         { className: "tx-hd" },
-        h13("h3", null, "\u8BA2\u5355\u8BE6\u60C5"),
-        h13(StatusPill, { label: statusLabel2, tone: statusTone(order.rawStatus) })
+        h15("h3", null, "\u8BA2\u5355\u8BE6\u60C5"),
+        h15(StatusPill, { label: statusLabel2, tone: statusTone(order.rawStatus) })
       ),
-      h13(
+      h15(
         "div",
         { style: { fontSize: 12.5, color: "var(--fshop-text-soft)", display: "flex", flexDirection: "column", gap: 4 } },
-        ...infoLines.map((line) => h13("div", { key: line }, line))
+        ...infoLines.map((line) => h15("div", { key: line }, line))
       ),
       payHero,
-      h13(
+      h15(
         "div",
         null,
-        ...items.map((item, index) => h13(
+        ...items.map((item, index) => h15(
           "div",
           { key: `${orderItemTitle(item)}-${index}`, className: "tx-row" },
-          h13(
+          h15(
             "button",
             {
               type: "button",
@@ -5568,7 +6731,7 @@ function OrderDetailView(props) {
               onClick: () => props.onOpenProduct && props.onOpenProduct(item),
               "aria-label": `\u67E5\u770B ${orderItemTitle(item)} \u5546\u54C1\u8BE6\u60C5`
             },
-            h13(ImageBox, {
+            h15(ImageBox, {
               src: itemImage(item),
               fallbackSrc: itemImage(item),
               alt: orderItemTitle(item),
@@ -5576,49 +6739,49 @@ function OrderDetailView(props) {
               className: "fshop-fm-thumb-img"
             })
           ),
-          h13(
+          h15(
             "div",
             { style: { flex: 1, minWidth: 0 } },
-            h13("button", {
+            h15("button", {
               type: "button",
               style: { fontSize: 13, fontWeight: 600, border: 0, background: "none", padding: 0, textAlign: "left", cursor: "pointer", color: "inherit" },
               onClick: () => props.onOpenProduct && props.onOpenProduct(item)
             }, orderItemTitle(item)),
-            h13("div", { style: { fontSize: 12, color: "var(--fshop-faint-2)" } }, [
+            h15("div", { style: { fontSize: 12, color: "var(--fshop-faint-2)" } }, [
               prettySpec(item.spec),
               `${item.quantity || 1} \u4EF6`,
               itemPrice(item) ? `\u5355\u4EF7 ${itemPrice(item)}` : ""
             ].filter(Boolean).join(" \xB7 "))
           ),
-          h13(
+          h15(
             "div",
             { style: { textAlign: "right", flex: "0 0 auto" } },
-            h13("div", { style: { fontWeight: 700 } }, itemLineTotal(item) || itemPrice(item) || "\u2014"),
-            (item.quantity || 1) > 1 && itemPrice(item) ? h13("div", { style: { fontSize: 12, color: "var(--fshop-faint-2)" } }, `${itemPrice(item)} \xD7 ${item.quantity}`) : null
+            h15("div", { style: { fontWeight: 700 } }, itemLineTotal(item) || itemPrice(item) || "\u2014"),
+            (item.quantity || 1) > 1 && itemPrice(item) ? h15("div", { style: { fontSize: 12, color: "var(--fshop-faint-2)" } }, `${itemPrice(item)} \xD7 ${item.quantity}`) : null
           )
         )),
-        items.length ? h13(
+        items.length ? h15(
           "div",
           { className: "fshop-caption" },
           `\u5171 ${items.length} \u79CD \xB7 ${items.reduce((total, item) => total + Number(item.quantity || 1), 0)} \u4EF6`
         ) : null
       ),
-      h13(
+      h15(
         "div",
         { className: "tx-fees" },
-        h13("div", { className: "tx-fee-line" }, h13("span", null, "\u5546\u54C1\u603B\u989D"), h13("span", null, order.goodsPrice || amount)),
-        order.discount && !isZeroMoney(order.discount) ? h13("div", { className: "tx-fee-line" }, h13("span", null, "\u4F18\u60E0\u51CF\u514D"), h13("span", null, `-${order.discount}`)) : h13("div", { className: "tx-fee-line" }, h13("span", null, "\u4F18\u60E0\u51CF\u514D"), h13("span", null, "\xA50.00")),
-        h13("div", { className: "tx-fee-line" }, h13("span", null, "\u8FD0\u8D39"), h13("span", null, order.freight || "\xA50.00")),
-        h13("div", { className: "tx-fee-line total" }, h13("span", null, isUnpaid(order.rawStatus) ? "\u5E94\u4ED8\u603B\u989D" : "\u5B9E\u4ED8\u603B\u989D"), h13("strong", null, amount))
+        h15("div", { className: "tx-fee-line" }, h15("span", null, "\u5546\u54C1\u603B\u989D"), h15("span", null, order.goodsPrice || amount)),
+        order.discount && !isZeroMoney(order.discount) ? h15("div", { className: "tx-fee-line" }, h15("span", null, "\u4F18\u60E0\u51CF\u514D"), h15("span", null, `-${order.discount}`)) : h15("div", { className: "tx-fee-line" }, h15("span", null, "\u4F18\u60E0\u51CF\u514D"), h15("span", null, "\xA50.00")),
+        h15("div", { className: "tx-fee-line" }, h15("span", null, "\u8FD0\u8D39"), h15("span", null, order.freight || "\xA50.00")),
+        h15("div", { className: "tx-fee-line total" }, h15("span", null, isUnpaid(order.rawStatus) ? "\u5E94\u4ED8\u603B\u989D" : "\u5B9E\u4ED8\u603B\u989D"), h15("strong", null, amount))
       ),
-      props.paymentCheck ? h13(
+      props.paymentCheck ? h15(
         "div",
         { className: "fm-status-pill " + (props.paymentCheck.status === "paid" ? "paid" : "warn") },
         props.paymentCheck.status === "paid" ? "\u5DF2\u6838\u5B9E\uFF1A\u652F\u4ED8\u6210\u529F" : "\u6838\u5B9E\u7ED3\u679C\uFF1A\u6682\u672A\u652F\u4ED8"
       ) : null,
       DETAIL_ACTIONS_STICKY ? null : actionRow
     ),
-    DETAIL_ACTIONS_STICKY ? h13(
+    DETAIL_ACTIONS_STICKY ? h15(
       StickyBar,
       {
         note: props.paymentCheck ? `\u652F\u4ED8\u6838\u5B9E\uFF1A${props.paymentCheck.status === "paid" ? "\u652F\u4ED8\u6210\u529F" : props.paymentCheck.status === "closed" ? "\u5DF2\u5173\u95ED" : "\u6682\u672A\u652F\u4ED8"}` : closed ? "\u8BA2\u5355\u5DF2\u5173\u95ED\uFF0C\u53EA\u4FDD\u7559\u5BA2\u670D\u5165\u53E3\u3002" : "\u652F\u4ED8\u5728\u7B5B\u7535\u6536\u94F6\u53F0\u5B8C\u6210\uFF1B\u8BA2\u5355\u72B6\u6001\u4EE5\u5546\u57CE\u4E3A\u51C6\u3002"
@@ -5635,7 +6798,7 @@ function OrdersPage(props) {
   const rev = commerceRev(view);
   const auth = authOf(view, snapshot);
   const busy = snapshot.pending.length > 0;
-  const [note, setNote] = React14.useState("");
+  const [note, setNote] = React16.useState("");
   const params = readParams(props);
   const requestedOrderSn = typeof params.orderSn === "string" && params.orderSn ? params.orderSn : null;
   const requestedSection = typeof params.section === "string" ? params.section : null;
@@ -5644,17 +6807,17 @@ function OrdersPage(props) {
     setSection(null);
     if (currentRoute().view === "order-detail") goBack2();
   };
-  const [detailSn, setDetailSn] = React14.useState(requestedOrderSn);
-  const [section, setSection] = React14.useState(requestedSection);
-  const [customerNotice, setCustomerNotice] = React14.useState(null);
-  React14.useEffect(() => {
+  const [detailSn, setDetailSn] = React16.useState(requestedOrderSn);
+  const [section, setSection] = React16.useState(requestedSection);
+  const [customerNotice, setCustomerNotice] = React16.useState(null);
+  React16.useEffect(() => {
     controller.bind(props.sessionId, rev);
   }, [props.sessionId, rev]);
   const book = isSignedOut(snapshot) ? null : shopOrders(snapshot, view);
   const list = book && Array.isArray(book.orders) ? book.orders : [];
   const current = book;
-  const autoLoaded = React14.useRef(false);
-  React14.useEffect(() => {
+  const autoLoaded = React16.useRef(false);
+  React16.useEffect(() => {
     if (autoLoaded.current || book || !enabled2 || busy || authBlocked(snapshot, view)) return;
     autoLoaded.current = true;
     void controller.orderList("all", 1).then((outcome) => {
@@ -5662,14 +6825,14 @@ function OrdersPage(props) {
     });
   }, [book, enabled2, busy, snapshot.auth, view && view.commerce ? view.commerce.authOff : null]);
   const recentOrderSn = view && view.commerce ? recentCreatedOrderSn(view.commerce) : "";
-  const recentChecked = React14.useRef(false);
-  React14.useEffect(() => {
+  const recentChecked = React16.useRef(false);
+  React16.useEffect(() => {
     if (!recentOrderSn || recentChecked.current || !enabled2 || busy || authBlocked(snapshot, view)) return;
     recentChecked.current = true;
     void controller.orderList(current && current.status ? current.status : "all", 1);
   }, [recentOrderSn, enabled2, busy, snapshot.auth, view && view.commerce ? view.commerce.authOff : null]);
   const active = current && ORDER_FILTERS.find((entry) => entry.key === current.status) || ORDER_FILTERS[0];
-  React14.useEffect(() => {
+  React16.useEffect(() => {
     const refresh = () => {
       if (!enabled2 || busy || authBlocked(snapshot, view)) return;
       if (hasStale("orders")) {
@@ -5695,7 +6858,7 @@ function OrdersPage(props) {
       else setNote("");
     });
   };
-  React14.useEffect(() => {
+  React16.useEffect(() => {
     if (!requestedOrderSn) return;
     setDetailSn(requestedOrderSn);
     setSection(requestedSection);
@@ -5800,7 +6963,7 @@ function OrdersPage(props) {
   if (detailSn) {
     const target = orderDetail && orderDetail.orderSn === detailSn ? orderDetail : null;
     if (target) {
-      return h13(OrderDetailView, {
+      return h15(OrderDetailView, {
         order: target,
         listed: list.find((entry) => entry.orderSn === target.orderSn) || null,
         sessionId: props.sessionId,
@@ -5836,13 +6999,13 @@ function OrdersPage(props) {
         paymentCheck: snapshot.paymentStatus && snapshot.paymentStatus.orderSn === target.orderSn ? snapshot.paymentStatus : null
       });
     }
-    return h13(
+    return h15(
       CardShell,
       { title: "\u8BA2\u5355\u8BE6\u60C5", onBack: closeDetail },
-      h13(Empty, {
+      h15(Empty, {
         title: "\u6B63\u5728\u8BFB\u53D6\u8BA2\u5355\u8BE6\u60C5\u2026",
         hint: "\u5546\u57CE\u8FD4\u56DE\u540E\u4F1A\u663E\u793A\u5546\u54C1\u3001\u91D1\u989D\u4E0E\u6536\u8D27\u4FE1\u606F\u3002",
-        action: h13(Button, {
+        action: h15(Button, {
           label: "\u91CD\u65B0\u52A0\u8F7D",
           variant: "secondary",
           disabled: !enabled2 || busy,
@@ -5858,11 +7021,11 @@ function OrdersPage(props) {
     label: entry.key === "all" ? `\u5168\u90E8 (${list.length})` : entry.label,
     active: entry.key === active.key
   }));
-  return h13(
+  return h15(
     CardShell,
     {
       title: "\u6211\u7684\u8BA2\u5355",
-      aside: h13("button", {
+      aside: h15("button", {
         type: "button",
         className: "mini-nav-btn",
         disabled: !enabled2 || busy,
@@ -5870,17 +7033,17 @@ function OrdersPage(props) {
       }, current ? "\u5237\u65B0" : "\u52A0\u8F7D\u8BA2\u5355"),
       nav
     },
-    authBlocked(snapshot, view) || Boolean(auth) ? h13(AuthPrompt, {
+    authBlocked(snapshot, view) || Boolean(auth) ? h15(AuthPrompt, {
       auth: snapshot.auth || auth,
       busy,
       onOpen: (target) => setNote(openExternal(target)),
       onConfirm: () => run(() => controller.authStatus())
     }) : null,
-    snapshot.error ? h13(CommandError, { text: snapshot.error, onDismiss: () => controller.clearError(), onRetry: () => run(() => controller.retryLast()) }) : null,
-    h13(
+    snapshot.error ? h15(CommandError, { text: snapshot.error, onDismiss: () => controller.clearError(), onRetry: () => run(() => controller.retryLast()) }) : null,
+    h15(
       "div",
       { className: "order-tabs" },
-      ...filters.map((entry) => h13("button", {
+      ...filters.map((entry) => h15("button", {
         type: "button",
         key: entry.key,
         className: `order-tab${entry.active ? " on" : ""}`,
@@ -5888,21 +7051,21 @@ function OrdersPage(props) {
         onClick: () => run(() => controller.orderList(entry.key, 1))
       }, entry.label))
     ),
-    customerNotice ? h13(
+    customerNotice ? h15(
       "article",
       { className: "fm-card" },
-      h13("div", { className: "tx-hd" }, h13("h3", null, "\u5546\u5BB6\u5BA2\u670D"), h13("button", { type: "button", className: "mini-nav-btn", onClick: () => setCustomerNotice(null) }, "\u5173\u95ED")),
-      customerNotice.answer ? h13("div", { className: "fshop-caption", style: { whiteSpace: "pre-wrap" } }, customerNotice.answer) : null,
-      h13(
+      h15("div", { className: "tx-hd" }, h15("h3", null, "\u5546\u5BB6\u5BA2\u670D"), h15("button", { type: "button", className: "mini-nav-btn", onClick: () => setCustomerNotice(null) }, "\u5173\u95ED")),
+      customerNotice.answer ? h15("div", { className: "fshop-caption", style: { whiteSpace: "pre-wrap" } }, customerNotice.answer) : null,
+      h15(
         "div",
         { className: "fm-btns" },
-        customerNotice.url ? h13("button", { type: "button", className: "fm-btn fm-btn-main", onClick: () => setNote(openExternal(String(customerNotice.url))) }, "\u6253\u5F00\u5BA2\u670D\u9875") : null,
-        customerNotice.authUrl ? h13("button", { type: "button", className: "fm-btn fm-btn-main", onClick: () => setNote(openExternal(String(customerNotice.authUrl))) }, "\u6253\u5F00\u6388\u6743\u9875") : null,
-        customerNotice.authUrl ? h13("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: completeCustomerAuth }, "\u6211\u5DF2\u6388\u6743") : null
+        customerNotice.url ? h15("button", { type: "button", className: "fm-btn fm-btn-main", onClick: () => setNote(openExternal(String(customerNotice.url))) }, "\u6253\u5F00\u5BA2\u670D\u9875") : null,
+        customerNotice.authUrl ? h15("button", { type: "button", className: "fm-btn fm-btn-main", onClick: () => setNote(openExternal(String(customerNotice.authUrl))) }, "\u6253\u5F00\u6388\u6743\u9875") : null,
+        customerNotice.authUrl ? h15("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: completeCustomerAuth }, "\u6211\u5DF2\u6388\u6743") : null
       )
     ) : null,
-    enabled2 ? null : h13("div", { className: "fshop-caption" }, "\u547D\u4EE4\u901A\u9053\u672A\u542F\u7528\uFF1A\u7B5B\u9009\u4E0E\u53D6\u6D88\u5DF2\u7981\u7528\uFF0C\u8BF7\u5728\u5BF9\u8BDD\u91CC\u64CD\u4F5C\u3002"),
-    list.length ? h13(
+    enabled2 ? null : h15("div", { className: "fshop-caption" }, "\u547D\u4EE4\u901A\u9053\u672A\u542F\u7528\uFF1A\u7B5B\u9009\u4E0E\u53D6\u6D88\u5DF2\u7981\u7528\uFF0C\u8BF7\u5728\u5BF9\u8BDD\u91CC\u64CD\u4F5C\u3002"),
+    list.length ? h15(
       "div",
       { className: "fm-cards" },
       ...list.map((order) => {
@@ -5917,80 +7080,80 @@ function OrdersPage(props) {
         const openSection = (target) => {
           open("shop-service", { params: { orderSn: order.orderSn, tab: target }, revealIfOpened: true });
         };
-        return h13(
+        return h15(
           "article",
           { key: order.orderSn || `${active.key}-${order.createdAt}`, className: "fm-card" },
-          h13(
+          h15(
             "div",
             { className: "tx-hd" },
-            h13(
+            h15(
               "div",
               { style: { minWidth: 0, flex: "1 1 auto" } },
-              h13(
+              h15(
                 "div",
                 { style: { fontSize: 12.5, color: "var(--fshop-text-soft-2)", wordBreak: "break-all" } },
                 "\u8BA2\u5355\u53F7 ",
-                h13("strong", null, order.orderSn || "\u2014")
+                h15("strong", null, order.orderSn || "\u2014")
               ),
-              order.createdAt ? h13("div", { style: { fontSize: 11.5, color: "var(--fshop-faint-3)", marginTop: 2 } }, order.createdAt) : null
+              order.createdAt ? h15("div", { style: { fontSize: 11.5, color: "var(--fshop-faint-3)", marginTop: 2 } }, order.createdAt) : null
             ),
-            h13(StatusPill, { label: order.status || "\u672A\u77E5\u72B6\u6001", tone: statusTone(order.rawStatus) })
+            h15(StatusPill, { label: order.status || "\u672A\u77E5\u72B6\u6001", tone: statusTone(order.rawStatus) })
           ),
-          h13(
+          h15(
             "div",
             { className: "tx-row", style: { borderBottom: 0, padding: "4px 0" } },
-            itemImage(first) ? h13(
+            itemImage(first) ? h15(
               "div",
               { className: "fm-thumb-sm" },
-              h13("img", { src: itemImage(first), alt: orderItemTitle(first), className: "fshop-fm-thumb-img" })
+              h15("img", { src: itemImage(first), alt: orderItemTitle(first), className: "fshop-fm-thumb-img" })
             ) : null,
-            h13(
+            h15(
               "div",
               { style: { flex: 1, minWidth: 0 } },
-              h13(
+              h15(
                 "div",
                 { style: { fontSize: 13, fontWeight: 600 } },
                 orderItemTitle(first) || "\u5546\u54C1",
                 itemList.length > 1 ? ` \u7B49 ${itemList.length} \u6B3E\u5546\u54C1` : ""
               ),
-              h13(
+              h15(
                 "div",
                 { style: { fontSize: 12, color: "var(--fshop-faint-2)" } },
                 `${[prettySpec(first.spec), `${first.quantity || 1} \u4EF6`].filter(Boolean).join(" \xD7 ")}`
               )
             ),
-            h13(
+            h15(
               "div",
               { style: { textAlign: "right" } },
-              h13("div", { style: { fontSize: 14, fontWeight: 700, color: "var(--brand)" } }, order.amount || "\u2014"),
-              h13("div", { style: { fontSize: 11, color: "var(--fshop-faint-2)" } }, isUnpaid(order.rawStatus) ? "\u5E94\u4ED8" : "\u5B9E\u4ED8")
+              h15("div", { style: { fontSize: 14, fontWeight: 700, color: "var(--brand)" } }, order.amount || "\u2014"),
+              h15("div", { style: { fontSize: 11, color: "var(--fshop-faint-2)" } }, isUnpaid(order.rawStatus) ? "\u5E94\u4ED8" : "\u5B9E\u4ED8")
             )
           ),
-          h13(
+          h15(
             "div",
             { className: "fm-footer" },
-            order.store ? h13("span", { style: { color: "var(--fshop-faint-2)" } }, order.store) : null,
-            h13(
+            order.store ? h15("span", { style: { color: "var(--fshop-faint-2)" } }, order.store) : null,
+            h15(
               "div",
               { className: "fm-btns" },
-              h13("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: openOrderDetail }, "\u8BA2\u5355\u8BE6\u60C5"),
-              flags.pay && order.orderSn ? h13("button", {
+              h15("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: openOrderDetail }, "\u8BA2\u5355\u8BE6\u60C5"),
+              flags.pay && order.orderSn ? h15("button", {
                 type: "button",
                 className: "fm-btn fm-btn-main",
                 disabled: !enabled2 || busy,
                 onClick: () => startPayment(order)
               }, "\u53BB\u652F\u4ED8 \u203A") : null,
-              canCancel(order.rawStatus) && order.orderSn ? h13("button", {
+              canCancel(order.rawStatus) && order.orderSn ? h15("button", {
                 type: "button",
                 className: "fm-btn fm-btn-sub",
                 disabled: !enabled2 || busy,
                 onClick: () => requestConfirm({
                   title: "\u53D6\u6D88\u8BA2\u5355\u4E8C\u6B21\u786E\u8BA4",
-                  message: h13(
+                  message: h15(
                     "div",
                     null,
                     "\u786E\u5B9A\u53D6\u6D88\u8BA2\u5355 ",
-                    h13("strong", null, order.orderSn),
+                    h15("strong", null, order.orderSn),
                     `\uFF08\u91D1\u989D ${order.amount || "\u2014"}\uFF09\u5417\uFF1F\u53D6\u6D88\u540E\u539F\u4F18\u60E0\u5C06\u6309\u89C4\u5219\u9000\u56DE\u3002`
                   ),
                   confirmLabel: "\u786E\u8BA4\u53D6\u6D88\u8BA2\u5355",
@@ -6003,16 +7166,16 @@ function OrdersPage(props) {
                   }
                 })
               }, "\u53D6\u6D88\u8BA2\u5355") : null,
-              flags.logistics && order.orderSn ? h13("button", { type: "button", className: "fm-btn fm-btn-main", onClick: () => openSection("logistics") }, "\u67E5\u770B\u7269\u6D41 \u203A") : null,
-              flags.afterSale && order.orderSn ? h13("button", { type: "button", className: "fm-btn fm-btn-soft", onClick: () => openSection("after-sale") }, "\u552E\u540E/\u9000\u8D27") : null,
-              flags.customer ? h13("button", { type: "button", className: "fm-btn fm-btn-soft", onClick: () => openOrderCustomerService(order) }, "\u8054\u7CFB\u5BA2\u670D") : null
+              flags.logistics && order.orderSn ? h15("button", { type: "button", className: "fm-btn fm-btn-main", onClick: () => openSection("logistics") }, "\u67E5\u770B\u7269\u6D41 \u203A") : null,
+              flags.afterSale && order.orderSn ? h15("button", { type: "button", className: "fm-btn fm-btn-soft", onClick: () => openSection("after-sale") }, "\u552E\u540E/\u9000\u8D27") : null,
+              flags.customer ? h15("button", { type: "button", className: "fm-btn fm-btn-soft", onClick: () => openOrderCustomerService(order) }, "\u8054\u7CFB\u5BA2\u670D") : null
             )
           )
         );
       }),
-      current && current.page && current.page.hasMore ? h13(Button, { label: "\u52A0\u8F7D\u66F4\u591A", variant: "secondary", block: true, disabled: !enabled2 || busy, onClick: () => run(() => controller.orderMore(current)) }) : null
-    ) : current ? h13("div", { className: "card-empty" }, "\u5F53\u524D\u7B5B\u9009\u4E0B\u6CA1\u6709\u8BA2\u5355\u3002") : h13("div", { className: "card-empty" }, "\u8FD8\u6CA1\u6709\u52A0\u8F7D\u8BA2\u5355\uFF1B\u70B9\u4E0A\u65B9\u300C\u52A0\u8F7D\u8BA2\u5355\u300D\u6216\u4ECE\u5BF9\u8BDD\u91CC\u7684\u8BA2\u5355\u5165\u53E3\u8FDB\u5165\u3002"),
-    note ? h13("div", { className: "fshop-caption" }, note) : null
+      current && current.page && current.page.hasMore ? h15(Button, { label: "\u52A0\u8F7D\u66F4\u591A", variant: "secondary", block: true, disabled: !enabled2 || busy, onClick: () => run(() => controller.orderMore(current)) }) : null
+    ) : current ? h15("div", { className: "card-empty" }, "\u5F53\u524D\u7B5B\u9009\u4E0B\u6CA1\u6709\u8BA2\u5355\u3002") : h15("div", { className: "card-empty" }, "\u8FD8\u6CA1\u6709\u52A0\u8F7D\u8BA2\u5355\uFF1B\u70B9\u4E0A\u65B9\u300C\u52A0\u8F7D\u8BA2\u5355\u300D\u6216\u4ECE\u5BF9\u8BDD\u91CC\u7684\u8BA2\u5355\u5165\u53E3\u8FDB\u5165\u3002"),
+    note ? h15("div", { className: "fshop-caption" }, note) : null
   );
 }
 function CheckoutPage(props) {
@@ -6028,17 +7191,17 @@ function CheckoutPage(props) {
   const rev = commerceRev(view);
   const auth = authOf(view, snapshot);
   const busy = snapshot.pending.length > 0;
-  const [note, setNote] = React14.useState("");
-  const [autoPreview, setAutoPreview] = React14.useState(false);
-  const [submitting, setSubmitting] = React14.useState(false);
-  const [chosenAddress, setChosenAddress] = React14.useState(null);
-  const [addressPickerOpen, setAddressPickerOpen] = React14.useState(false);
+  const [note, setNote] = React16.useState("");
+  const [autoPreview, setAutoPreview] = React16.useState(false);
+  const [submitting, setSubmitting] = React16.useState(false);
+  const [chosenAddress, setChosenAddress] = React16.useState(null);
+  const [addressPickerOpen, setAddressPickerOpen] = React16.useState(false);
   const sessionCheckout = requestedCheckout && requestedCheckout.mode === "session" ? requestedCheckout : commandCheckout && commandCheckout.mode === "session" ? commandCheckout : null;
   const checkout = sessionCheckout || snapshot.checkout || commandCheckout;
-  React14.useEffect(() => {
+  React16.useEffect(() => {
     controller.bind(props.sessionId, rev);
   }, [props.sessionId, rev]);
-  React14.useEffect(() => {
+  React16.useEffect(() => {
     if (autoPreview || !enabled2 || busy) return;
     if (checkout || sessionCheckout || requestedId || requestedOrderSn) return;
     setAutoPreview(true);
@@ -6073,10 +7236,10 @@ function CheckoutPage(props) {
   };
   const addressBook = shopAddresses(snapshot, view);
   const addressList = addressBook && Array.isArray(addressBook.addresses) ? addressBook.addresses : [];
-  const addressLoaded = React14.useRef(false);
-  const prewarmTried = React14.useRef("");
-  const cartWarmup = React14.useRef(false);
-  React14.useEffect(() => {
+  const addressLoaded = React16.useRef(false);
+  const prewarmTried = React16.useRef("");
+  const cartWarmup = React16.useRef(false);
+  React16.useEffect(() => {
     if (!enabled2 || addressBook || addressLoaded.current || authBlocked(snapshot, view)) return;
     addressLoaded.current = true;
     void controller.addressList().then((outcome) => {
@@ -6085,7 +7248,7 @@ function CheckoutPage(props) {
   }, [enabled2, addressBook, snapshot.auth, view && view.commerce ? view.commerce.authOff : null]);
   const rememberedAddress = readCheckoutAddress(props.sessionId);
   const selectedAddress = addressList.find((address) => address.addressId === (chosenAddress || rememberedAddress)) || addressList.find((address) => address.isDefault) || addressList[0] || null;
-  React14.useEffect(() => {
+  React16.useEffect(() => {
     if (!prewarmEnabled()) return;
     if (!enabled2 || busy || awaitingConfirm || isSession || locked) {
       mark("checkout.prewarm.blocked", { reason: "busy" });
@@ -6113,34 +7276,34 @@ function CheckoutPage(props) {
     mark("checkout.prewarm.start", { addressId: selectedAddress.addressId });
     void controller.checkoutPrepare(selectedAddress.addressId);
   }, [enabled2, busy, awaitingConfirm, isSession, locked, auth, checkout, items.length, selectedAddress, rev, snapshot.cart]);
-  React14.useEffect(() => {
+  React16.useEffect(() => {
     if (!prewarmEnabled() || !enabled2 || busy) return;
     if (authBlocked(snapshot, view) || Boolean(auth)) return;
     if (snapshot.cart || cartWarmup.current) return;
     cartWarmup.current = true;
     void controller.refreshCart();
   }, [enabled2, busy, snapshot.cart, auth, view]);
-  const notices = h13(
-    React14.Fragment,
+  const notices = h15(
+    React16.Fragment,
     null,
-    authBlocked(snapshot, view) || Boolean(auth) ? h13(AuthPrompt, {
+    authBlocked(snapshot, view) || Boolean(auth) ? h15(AuthPrompt, {
       auth: snapshot.auth || auth,
       busy,
       onOpen: (target) => setNote(openExternal(target)),
       onConfirm: () => run(() => controller.authStatus())
     }) : null,
-    snapshot.error ? h13(CommandError, { text: snapshot.error, onDismiss: () => controller.clearError(), onRetry: () => run(() => controller.retryLast()) }) : null
+    snapshot.error ? h15(CommandError, { text: snapshot.error, onDismiss: () => controller.clearError(), onRetry: () => run(() => controller.retryLast()) }) : null
   );
   const nav = [];
   if (!checkout) {
     const waitingForRequested = Boolean(requestedId || requestedOrderSn);
-    return h13(
+    return h15(
       CardShell,
       { title: "\u786E\u8BA4\u8BA2\u5355", nav },
       notices,
-      h13("div", { className: "card-empty" }, waitingForRequested ? "\u6B63\u5728\u8BFB\u53D6\u8FD9\u7B14\u7ED3\u7B97\u5355\u2026" : "\u6B63\u5728\u8BFB\u53D6\u7ED3\u7B97\u91D1\u989D\u2026"),
-      waitingForRequested ? null : h13(Button, { label: "\u91CD\u65B0\u9884\u89C8", variant: "primary", disabled: !enabled2 || busy, onClick: () => run(() => controller.checkoutPreview()) }),
-      note ? h13("div", { className: "fshop-caption" }, note) : null
+      h15("div", { className: "card-empty" }, waitingForRequested ? "\u6B63\u5728\u8BFB\u53D6\u8FD9\u7B14\u7ED3\u7B97\u5355\u2026" : "\u6B63\u5728\u8BFB\u53D6\u7ED3\u7B97\u91D1\u989D\u2026"),
+      waitingForRequested ? null : h15(Button, { label: "\u91CD\u65B0\u9884\u89C8", variant: "primary", disabled: !enabled2 || busy, onClick: () => run(() => controller.checkoutPreview()) }),
+      note ? h15("div", { className: "fshop-caption" }, note) : null
     );
   }
   const submitOrder = () => {
@@ -6152,12 +7315,12 @@ function CheckoutPage(props) {
     const addressId = selectedAddress ? selectedAddress.addressId : null;
     requestConfirm({
       title: "\u786E\u8BA4\u63D0\u4EA4\u8BA2\u5355",
-      message: h13(
+      message: h15(
         "div",
         null,
         `\u5E94\u4ED8 ${amounts.total || "\u2014"}\uFF1B`,
         selectedAddress ? `\u6536\u8D27\u4EBA ${selectedAddress.name || ""}\uFF08${maskMobile(selectedAddress.mobile)}\uFF09\uFF0C${selectedAddress.regionPath || ""} ${selectedAddress.detail || ""}` : "\u6536\u8D27\u5730\u5740\u5F85\u9009\u62E9",
-        h13("div", { className: "fshop-caption" }, "\u786E\u8BA4\u540E\u4F1A\u5728\u540E\u53F0\u751F\u6210\u6B63\u5F0F\u5F85\u4ED8\u6B3E\u8BA2\u5355\uFF08\u6682\u4E0D\u6263\u6B3E\uFF09\uFF0C\u652F\u4ED8\u5728\u7B5B\u7535\u6536\u94F6\u53F0\u5B8C\u6210\u3002")
+        h15("div", { className: "fshop-caption" }, "\u786E\u8BA4\u540E\u4F1A\u5728\u540E\u53F0\u751F\u6210\u6B63\u5F0F\u5F85\u4ED8\u6B3E\u8BA2\u5355\uFF08\u6682\u4E0D\u6263\u6B3E\uFF09\uFF0C\u652F\u4ED8\u5728\u7B5B\u7535\u6536\u94F6\u53F0\u5B8C\u6210\u3002")
       ),
       confirmLabel: "\u786E\u8BA4\u63D0\u4EA4\u8BA2\u5355",
       onConfirm: async () => {
@@ -6186,12 +7349,12 @@ function CheckoutPage(props) {
     setCheckoutAddress(props.sessionId, address.addressId);
     setAddressPickerOpen(false);
   };
-  const addressPicker = addressPickerOpen && !locked ? h13(
+  const addressPicker = addressPickerOpen && !locked ? h15(
     "div",
     { className: "addr-picker" },
     ...addressList.map((address) => {
       const active = selectedAddress && address.addressId === selectedAddress.addressId;
-      return h13(
+      return h15(
         "button",
         {
           type: "button",
@@ -6199,13 +7362,13 @@ function CheckoutPage(props) {
           className: `addr-picker__item${active ? " is-active" : ""}`,
           onClick: () => pickAddress(address)
         },
-        h13(
+        h15(
           "span",
           { className: "addr-picker__who" },
           address.name || "\u6536\u4EF6\u4EBA",
-          address.isDefault ? h13("span", { className: "fm-chip" }, "\u9ED8\u8BA4") : null
+          address.isDefault ? h15("span", { className: "fm-chip" }, "\u9ED8\u8BA4") : null
         ),
-        h13(
+        h15(
           "span",
           { className: "addr-picker__line" },
           [addressRegionText(address.regionPath), address.detail].filter(Boolean).join(" ")
@@ -6213,74 +7376,74 @@ function CheckoutPage(props) {
       );
     })
   ) : null;
-  const addressBlock = selectedAddress ? h13(
+  const addressBlock = selectedAddress ? h15(
     "div",
     { className: "addr-item selected" },
-    h13(
+    h15(
       "div",
       { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" } },
-      h13("strong", null, `\u6536\u8D27\u4EBA\uFF1A${selectedAddress.name || "\u6536\u4EF6\u4EBA"}${selectedAddress.mobile ? `\uFF08${maskMobile(selectedAddress.mobile)}\uFF09` : ""}`),
-      locked ? null : h13("button", {
+      h15("strong", null, `\u6536\u8D27\u4EBA\uFF1A${selectedAddress.name || "\u6536\u4EF6\u4EBA"}${selectedAddress.mobile ? `\uFF08${maskMobile(selectedAddress.mobile)}\uFF09` : ""}`),
+      locked ? null : h15("button", {
         type: "button",
         className: "mini-nav-btn",
         onClick: () => setAddressPickerOpen((value) => !value)
       }, addressPickerOpen ? "\u6536\u8D77" : "\u66F4\u6362\u5730\u5740")
     ),
-    h13(
+    h15(
       "div",
       { style: { fontSize: 12.5, color: "var(--fshop-text-soft)" } },
       [addressRegionText(selectedAddress.regionPath), selectedAddress.detail].filter(Boolean).join(" ") || "\u5730\u5740\u5F85\u8865\u5145"
     ),
     addressPicker,
-    locked ? null : h13("button", {
+    locked ? null : h15("button", {
       type: "button",
       className: "fm-src",
       style: { alignSelf: "flex-start" },
       onClick: () => open("shop-address", { revealIfOpened: true })
     }, "\u65B0\u589E\u6216\u7BA1\u7406\u5730\u5740 \u2197")
-  ) : h13(
+  ) : h15(
     "div",
     { className: "addr-item" },
-    h13("strong", null, addressBook ? "\u6536\u8D27\u5730\u5740\u5F85\u9009\u62E9" : "\u6B63\u5728\u52A0\u8F7D\u6536\u8D27\u5730\u5740\u2026"),
-    addressBook ? h13("div", { className: "fshop-caption" }, "\u8FD8\u6CA1\u6709\u53EF\u7528\u5730\u5740\uFF0C\u8BF7\u5148\u5230\u5730\u5740\u9875\u65B0\u589E\uFF0C\u6216\u53BB\u5546\u57CE\u7EF4\u62A4\u9ED8\u8BA4\u5730\u5740\u3002") : null,
-    addressBook ? h13("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => open("shop-address", { revealIfOpened: true }) }, "\u53BB\u6DFB\u52A0\u5730\u5740") : null
+    h15("strong", null, addressBook ? "\u6536\u8D27\u5730\u5740\u5F85\u9009\u62E9" : "\u6B63\u5728\u52A0\u8F7D\u6536\u8D27\u5730\u5740\u2026"),
+    addressBook ? h15("div", { className: "fshop-caption" }, "\u8FD8\u6CA1\u6709\u53EF\u7528\u5730\u5740\uFF0C\u8BF7\u5148\u5230\u5730\u5740\u9875\u65B0\u589E\uFF0C\u6216\u53BB\u5546\u57CE\u7EF4\u62A4\u9ED8\u8BA4\u5730\u5740\u3002") : null,
+    addressBook ? h15("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => open("shop-address", { revealIfOpened: true }) }, "\u53BB\u6DFB\u52A0\u5730\u5740") : null
   );
   const isPlaceholderItem = (item) => {
     const title = typeof item.title === "string" ? item.title.trim() : typeof item.name === "string" ? item.name.trim() : "";
     return (!title || title === "\u5546\u54C1") && !item.thumbnail && !item.spec && !item.price;
   };
   const realItems = items.filter((item) => !isPlaceholderItem(item));
-  const itemsBlock = realItems.length ? h13("div", null, ...realItems.map((item, index) => {
+  const itemsBlock = realItems.length ? h15("div", null, ...realItems.map((item, index) => {
     const title = typeof item.title === "string" ? item.title : typeof item.name === "string" ? item.name : "";
     const meta = [
       prettySpec(item.spec),
       item.quantity ? `${item.quantity} \u4EF6` : ""
     ].filter(Boolean).join(" \xD7 ");
-    return h13(
+    return h15(
       "div",
       { key: `${title}-${index}`, className: "tx-row" },
-      item.thumbnail ? h13(
+      item.thumbnail ? h15(
         "div",
         { className: "fm-thumb-sm" },
-        h13("img", { src: item.thumbnail, alt: title || "\u5546\u54C1", className: "fshop-fm-thumb-img" })
+        h15("img", { src: item.thumbnail, alt: title || "\u5546\u54C1", className: "fshop-fm-thumb-img" })
       ) : null,
-      h13(
+      h15(
         "div",
         { style: { flex: 1, minWidth: 0 } },
-        title ? h13("div", { style: { fontSize: 13, fontWeight: 600 } }, title) : null,
-        meta ? h13("div", { style: { fontSize: 12, color: "var(--fshop-faint-2)" } }, meta) : null
+        title ? h15("div", { style: { fontSize: 13, fontWeight: 600 } }, title) : null,
+        meta ? h15("div", { style: { fontSize: 12, color: "var(--fshop-faint-2)" } }, meta) : null
       ),
-      item.price ? h13("div", { style: { fontWeight: 700, fontSize: 13.5 } }, item.price) : null
+      item.price ? h15("div", { style: { fontWeight: 700, fontSize: 13.5 } }, item.price) : null
     );
-  })) : h13(
+  })) : h15(
     "div",
     { className: "fshop-stack fshop-stack--tight" },
-    h13(
+    h15(
       "div",
       { className: "fshop-caption" },
       locked && checkout.orderSn ? "\u5546\u54C1\u660E\u7EC6\u89C1\u8BA2\u5355\u8BE6\u60C5\uFF1B\u91D1\u989D\u4EE5\u4E0B\u65B9\u5408\u8BA1\u4E3A\u51C6\u3002" : "\u5546\u54C1\u660E\u7EC6\u5F85\u540C\u6B65\uFF1B\u91D1\u989D\u4EE5\u4E0B\u65B9\u5408\u8BA1\u4E3A\u51C6\u3002"
     ),
-    h13("button", {
+    h15("button", {
       type: "button",
       className: "fm-btn fm-btn-sub",
       onClick: () => locked && checkout.orderSn ? open("shop-orders", { params: { orderSn: checkout.orderSn }, revealIfOpened: true }) : open("shop-cart", { revealIfOpened: true })
@@ -6291,85 +7454,85 @@ function CheckoutPage(props) {
     { label: "\u6D3B\u52A8\u6EE1\u51CF\u4F18\u60E0", value: amounts.discount ? `-${amounts.discount}` : "\xA50.00" },
     { label: "\u8FD0\u8D39", value: `${amounts.shipping || "\xA50.00"}${isZeroMoney(amounts.shipping) ? "\uFF08\u5305\u90AE\uFF09" : ""}` }
   ];
-  const footer = locked ? h13(
+  const footer = locked ? h15(
     "div",
     { className: "fm-footer", style: { padding: "10px 0 0" } },
-    h13("span", { style: { color: "var(--fshop-faint-2)" } }, "\u652F\u4ED8\u65B9\u5F0F\uFF1A\u5916\u94FE\u6536\u94F6\u53F0\uFF08\u5FAE\u4FE1/\u652F\u4ED8\u5B9D\uFF09\uFF0C\u63D2\u4EF6\u4E0D\u6536\u6B3E"),
-    h13(
+    h15("span", { style: { color: "var(--fshop-faint-2)" } }, "\u652F\u4ED8\u65B9\u5F0F\uFF1A\u5916\u94FE\u6536\u94F6\u53F0\uFF08\u5FAE\u4FE1/\u652F\u4ED8\u5B9D\uFF09\uFF0C\u63D2\u4EF6\u4E0D\u6536\u6B3E"),
+    h15(
       "div",
       { className: "fm-btns" },
-      h13("button", {
+      h15("button", {
         type: "button",
         className: "fm-btn fm-btn-main",
         disabled: !checkout.paymentUrl,
         onClick: () => setNote(openExternal(checkout.paymentUrl))
       }, checkout.paymentUrl ? "\u53BB\u652F\u4ED8 \u203A" : "\u6682\u65E0\u652F\u4ED8\u94FE\u63A5"),
-      h13("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: verifyPayment }, "\u6838\u5B9E\u652F\u4ED8\u7ED3\u679C"),
-      h13("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => open("shop-orders", { revealIfOpened: true }) }, "\u67E5\u770B\u8BA2\u5355")
+      h15("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: verifyPayment }, "\u6838\u5B9E\u652F\u4ED8\u7ED3\u679C"),
+      h15("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => open("shop-orders", { revealIfOpened: true }) }, "\u67E5\u770B\u8BA2\u5355")
     )
-  ) : h13(
+  ) : h15(
     "div",
     { className: "fm-footer", style: { padding: "10px 0 0" } },
-    h13("span", { style: { color: "var(--fshop-faint-2)" } }, "\u652F\u4ED8\u65B9\u5F0F\uFF1A\u5916\u94FE\u6536\u94F6\u53F0\uFF08\u4E0D\u751F\u6210\u4E8C\u7EF4\u7801\uFF09"),
-    h13(
+    h15("span", { style: { color: "var(--fshop-faint-2)" } }, "\u652F\u4ED8\u65B9\u5F0F\uFF1A\u5916\u94FE\u6536\u94F6\u53F0\uFF08\u4E0D\u751F\u6210\u4E8C\u7EF4\u7801\uFF09"),
+    h15(
       "div",
       { className: "fm-btns" },
-      h13("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => open("shop-cart", { revealIfOpened: true }) }, "\u8FD4\u56DE\u4FEE\u6539"),
-      h13("button", { type: "button", className: "fm-btn fm-btn-main", disabled: !enabled2 || busy || submitting, onClick: submitOrder }, submitting ? "\u6B63\u5728\u521B\u5EFA\u8BA2\u5355\u2026" : "\u63D0\u4EA4\u8BA2\u5355")
+      h15("button", { type: "button", className: "fm-btn fm-btn-sub", onClick: () => open("shop-cart", { revealIfOpened: true }) }, "\u8FD4\u56DE\u4FEE\u6539"),
+      h15("button", { type: "button", className: "fm-btn fm-btn-main", disabled: !enabled2 || busy || submitting, onClick: submitOrder }, submitting ? "\u6B63\u5728\u521B\u5EFA\u8BA2\u5355\u2026" : "\u63D0\u4EA4\u8BA2\u5355")
     )
   );
-  return h13(
+  return h15(
     CardShell,
     {
       title: "\u786E\u8BA4\u8BA2\u5355",
       nav
     },
     notices,
-    h13(
+    h15(
       "article",
       { className: "fm-card is-primary" },
-      h13(
+      h15(
         "div",
         { className: "tx-hd" },
-        h13("h3", null, "\u8BA2\u5355\u7ED3\u7B97\u786E\u8BA4"),
-        h13(
+        h15("h3", null, "\u8BA2\u5355\u7ED3\u7B97\u786E\u8BA4"),
+        h15(
           "span",
           { className: `fm-status-pill ${locked ? "paid" : "warn"}` },
           locked ? checkout.paymentStatus === "paid" ? "\u5DF2\u652F\u4ED8" : "\u5F85\u4ED8\u6B3E" : "\u9884\u89C8\u5F85\u786E\u8BA4 \xB7 \u5C1A\u672A\u5EFA\u5355"
         )
       ),
-      locked && (checkout.orderSn || checkout.checkoutId) ? h13(
+      locked && (checkout.orderSn || checkout.checkoutId) ? h15(
         "div",
         { style: { fontSize: 12.5, color: "var(--fshop-text-soft)" } },
-        `\u8BA2\u5355\u7F16\u53F7\uFF1A${checkout.orderSn || checkout.checkoutId} \uFF5C \u652F\u4ED8\u72B6\u6001\uFF1A${checkout.paymentStatus === "paid" ? "\u5DF2\u652F\u4ED8" : "\u5F85\u652F\u4ED8"}`
+        `${checkout.orderSn ? `\u8BA2\u5355\u7F16\u53F7\uFF1A${checkout.orderSn}` : `\u7ED3\u7B97\u5355\u53F7\uFF1A${checkout.checkoutId}`} \uFF5C \u652F\u4ED8\u72B6\u6001\uFF1A${checkout.paymentStatus === "paid" ? "\u5DF2\u652F\u4ED8" : "\u5F85\u652F\u4ED8"}`
       ) : null,
       addressBlock,
       itemsBlock,
-      h13(
+      h15(
         "div",
         { className: "tx-fees" },
-        ...feeRows.map((row) => h13("div", { key: row.label, className: "tx-fee-line" }, h13("span", null, row.label), h13("span", null, row.value))),
-        h13("div", { className: "tx-fee-line total" }, h13("span", null, locked ? "\u5B9E\u4ED8\u603B\u989D" : "\u5E94\u4ED8\u603B\u989D"), h13("strong", null, amounts.total || "\u2014"))
+        ...feeRows.map((row) => h15("div", { key: row.label, className: "tx-fee-line" }, h15("span", null, row.label), h15("span", null, row.value))),
+        h15("div", { className: "tx-fee-line total" }, h15("span", null, locked ? "\u5B9E\u4ED8\u603B\u989D" : "\u5E94\u4ED8\u603B\u989D"), h15("strong", null, amounts.total || "\u2014"))
       ),
-      h13(
+      h15(
         "div",
         { className: "tx-confirm-box" },
         "\u5B89\u5168\u63D0\u793A\uFF1A\u672A\u7ECF\u4F60\u660E\u786E\u70B9\u51FB\u4E0B\u65B9\u786E\u8BA4\uFF0C\u7CFB\u7EDF\u4E0D\u4F1A\u5728\u540E\u53F0\u751F\u6210\u6B63\u5F0F\u8BA2\u5355\uFF1B\u652F\u4ED8\u53EA\u6253\u5F00\u7B5B\u7535\u5B98\u65B9\u6536\u94F6\u53F0\uFF0C\u63D2\u4EF6\u4E0D\u53C2\u4E0E\u6536\u6B3E\u3002"
       ),
-      paymentCheck ? h13(
+      paymentCheck ? h15(
         "div",
         { className: "fm-badge", style: { background: "var(--green-soft)", color: "var(--green)" } },
         paymentCheck.status === "paid" ? "\u5DF2\u6838\u5B9E\uFF1A\u652F\u4ED8\u6210\u529F" : "\u5DF2\u6838\u5B9E\uFF1A\u6682\u672A\u652F\u4ED8"
       ) : null,
       footer
     ),
-    note ? h13("div", { className: "fshop-caption" }, note) : null
+    note ? h15("div", { className: "fshop-caption" }, note) : null
   );
 }
 
 // client/order-service.tsx
-var React15 = __toESM(require("react"), 1);
-var h14 = React15.createElement;
+var React17 = __toESM(require("react"), 1);
+var h16 = React17.createElement;
 var AFTER_SALE_STATUS = {
   APPLY: "\u5F85\u5904\u7406",
   PASS: "\u5DF2\u901A\u8FC7",
@@ -6396,11 +7559,11 @@ function returnTraceRows(value) {
   return rows.filter((row) => row && typeof row === "object");
 }
 function AfterSaleDetailCard(props) {
-  const [logisticsNo, setLogisticsNo] = React15.useState("");
-  const [logisticsId, setLogisticsId] = React15.useState("");
-  const [deliverTime, setDeliverTime] = React15.useState("");
-  const [note, setNote] = React15.useState("");
-  const [busy, setBusy] = React15.useState(false);
+  const [logisticsNo, setLogisticsNo] = React17.useState("");
+  const [logisticsId, setLogisticsId] = React17.useState("");
+  const [deliverTime, setDeliverTime] = React17.useState("");
+  const [note, setNote] = React17.useState("");
+  const [busy, setBusy] = React17.useState(false);
   const afterSale = props.afterSale;
   const afterSaleSn = afterSale.afterSaleSn || "";
   const status = afterSale.serviceStatus || "";
@@ -6433,33 +7596,33 @@ function AfterSaleDetailCard(props) {
     return parts.length ? parts.join(" \xB7 ") : JSON.stringify(result).slice(0, 300);
   })();
   const traces = returnTraceRows(props.returnTraces);
-  return h14(
+  return h16(
     Card,
     null,
-    h14(SectionHeader, { title: "\u552E\u540E\u8BE6\u60C5" }),
-    h14(Row, { label: "\u552E\u540E\u7F16\u53F7", value: afterSaleSn || "\u2014" }),
-    h14(Row, { label: "\u552E\u540E\u72B6\u6001", value: AFTER_SALE_STATUS[status] || status || "\u5904\u7406\u4E2D" }),
-    h14(Row, { label: "\u9000\u6B3E\u91D1\u989D", value: afterSaleAmount(afterSale) }),
-    afterSale.reason ? h14(Row, { label: "\u539F\u56E0", value: String(afterSale.reason) }) : null,
-    h14("div", { className: "fshop-caption" }, "\u7533\u8BF7\u9000\u6B3E\u91D1\u989D\u4E0D\u7B49\u4E8E\u5DF2\u5230\u8D26\uFF1B\u94F6\u884C\u5230\u8D26\u4EE5\u5546\u57CE\u5904\u7406\u7ED3\u679C\u4E3A\u51C6\u3002"),
-    h14(
+    h16(SectionHeader, { title: "\u552E\u540E\u8BE6\u60C5" }),
+    h16(Row, { label: "\u552E\u540E\u7F16\u53F7", value: afterSaleSn || "\u2014" }),
+    h16(Row, { label: "\u552E\u540E\u72B6\u6001", value: AFTER_SALE_STATUS[status] || status || "\u5904\u7406\u4E2D" }),
+    h16(Row, { label: "\u9000\u6B3E\u91D1\u989D", value: afterSaleAmount(afterSale) }),
+    afterSale.reason ? h16(Row, { label: "\u539F\u56E0", value: String(afterSale.reason) }) : null,
+    h16("div", { className: "fshop-caption" }, "\u7533\u8BF7\u9000\u6B3E\u91D1\u989D\u4E0D\u7B49\u4E8E\u5DF2\u5230\u8D26\uFF1B\u94F6\u884C\u5230\u8D26\u4EE5\u5546\u57CE\u5904\u7406\u7ED3\u679C\u4E3A\u51C6\u3002"),
+    h16(
       "div",
       { className: "fshop-row" },
-      h14(Button, {
+      h16(Button, {
         label: "\u67E5\u770B\u9000\u8D27\u5730\u5740",
         size: "sm",
         variant: "secondary",
         disabled: busy || !props.enabled,
         onClick: () => run(() => props.controller.afterSaleReturnAddress(afterSaleSn))
       }),
-      h14(Button, {
+      h16(Button, {
         label: "\u67E5\u770B\u9000\u8D27\u8F68\u8FF9",
         size: "sm",
         variant: "secondary",
         disabled: busy || !props.enabled,
         onClick: () => run(() => props.controller.afterSaleReturnTraces(afterSaleSn))
       }),
-      status === "BUYER_CANCEL" || status === "COMPLETE" ? null : h14(Button, {
+      status === "BUYER_CANCEL" || status === "COMPLETE" ? null : h16(Button, {
         label: "\u53D6\u6D88\u552E\u540E",
         size: "sm",
         variant: "danger",
@@ -6467,45 +7630,45 @@ function AfterSaleDetailCard(props) {
         onClick: () => run(() => props.controller.afterSaleCancel(afterSaleSn))
       })
     ),
-    addressText ? h14("div", { className: "fshop-caption" }, `\u5546\u5BB6\u9000\u8D27\u5730\u5740\uFF1A${addressText}`) : null,
-    traces.length ? h14(
+    addressText ? h16("div", { className: "fshop-caption" }, `\u5546\u5BB6\u9000\u8D27\u5730\u5740\uFF1A${addressText}`) : null,
+    traces.length ? h16(
       "div",
       { className: "fshop-stack fshop-stack--tight" },
-      ...traces.slice(0, 8).map((trace, index) => h14(
+      ...traces.slice(0, 8).map((trace, index) => h16(
         "div",
         { key: index, className: "fshop-caption" },
         `${trace.time || trace.acceptTime || ""} ${trace.description || trace.status || ""}`.trim()
       ))
     ) : null,
-    status === "BUYER_RETURN" ? h14(
+    status === "BUYER_RETURN" ? h16(
       "div",
       { className: "fshop-stack" },
-      h14("div", { className: "fshop-h3" }, "\u586B\u5199\u9000\u8D27\u8FD0\u5355"),
-      h14(
+      h16("div", { className: "fshop-h3" }, "\u586B\u5199\u9000\u8D27\u8FD0\u5355"),
+      h16(
         "div",
         { className: "fshop-form-grid fshop-form-grid--two" },
-        h14(
+        h16(
           "label",
           { className: "fshop-field" },
-          h14("span", { className: "fshop-field__label" }, "\u7269\u6D41\u5355\u53F7"),
-          h14("input", { className: "fshop-input", value: logisticsNo, onChange: (event) => setLogisticsNo(event.target.value) })
+          h16("span", { className: "fshop-field__label" }, "\u7269\u6D41\u5355\u53F7"),
+          h16("input", { className: "fshop-input", value: logisticsNo, onChange: (event) => setLogisticsNo(event.target.value) })
         ),
-        h14(
+        h16(
           "label",
           { className: "fshop-field" },
-          h14("span", { className: "fshop-field__label" }, "\u7269\u6D41\u516C\u53F8\u7F16\u53F7"),
-          h14("input", {
+          h16("span", { className: "fshop-field__label" }, "\u7269\u6D41\u516C\u53F8\u7F16\u53F7"),
+          h16("input", {
             className: "fshop-input",
             value: logisticsId,
             placeholder: "\u5546\u57CE\u8FD4\u56DE\u7684\u7269\u6D41\u516C\u53F8\u7F16\u53F7",
             onChange: (event) => setLogisticsId(event.target.value)
           })
         ),
-        h14(
+        h16(
           "label",
           { className: "fshop-field" },
-          h14("span", { className: "fshop-field__label" }, "\u4EA4\u5BC4\u65E5\u671F"),
-          h14("input", {
+          h16("span", { className: "fshop-field__label" }, "\u4EA4\u5BC4\u65E5\u671F"),
+          h16("input", {
             className: "fshop-input",
             value: deliverTime,
             placeholder: "yyyy-MM-dd",
@@ -6513,7 +7676,7 @@ function AfterSaleDetailCard(props) {
           })
         )
       ),
-      h14(Button, {
+      h16(Button, {
         label: "\u63D0\u4EA4\u9000\u8D27\u8FD0\u5355",
         variant: "primary",
         disabled: busy || !logisticsNo || !logisticsId,
@@ -6534,7 +7697,7 @@ function AfterSaleDetailCard(props) {
         }
       })
     ) : null,
-    note ? h14("div", { className: "fshop-caption" }, note) : null
+    note ? h16("div", { className: "fshop-caption" }, note) : null
   );
 }
 var readView5 = readShopView;
@@ -6544,14 +7707,14 @@ function AfterSalesPage(props) {
   const snapshot = useShopSnapshot(controller);
   const enabled2 = commandsEnabled(view);
   const rev = commerceRev(view);
-  const [note, setNote] = React15.useState("");
-  const [selectedSn, setSelectedSn] = React15.useState("");
-  const [busy, setBusy] = React15.useState(false);
-  const loaded = React15.useRef(false);
-  React15.useEffect(() => {
+  const [note, setNote] = React17.useState("");
+  const [selectedSn, setSelectedSn] = React17.useState("");
+  const [busy, setBusy] = React17.useState(false);
+  const loaded = React17.useRef(false);
+  React17.useEffect(() => {
     controller.bind(props.sessionId, rev);
   }, [props.sessionId, rev]);
-  React15.useEffect(() => {
+  React17.useEffect(() => {
     if (!enabled2 || loaded.current || authBlocked(snapshot, view)) return;
     loaded.current = true;
     void controller.afterSaleList({});
@@ -6577,15 +7740,15 @@ function AfterSalesPage(props) {
       setNote(error instanceof Error ? error.message : String(error));
     });
   };
-  return h14(
+  return h16(
     CardShell,
     {
       title: "\u552E\u540E\u8BB0\u5F55",
-      aside: h14(
+      aside: h16(
         "div",
         { className: "fshop-row" },
-        list.length ? h14("span", { className: "fshop-caption" }, `${list.length} \u7B14`) : null,
-        h14("button", {
+        list.length ? h16("span", { className: "fshop-caption" }, `${list.length} \u7B14`) : null,
+        h16("button", {
           type: "button",
           className: "mini-nav-btn",
           disabled: !enabled2 || busy,
@@ -6593,12 +7756,12 @@ function AfterSalesPage(props) {
         }, "\u5237\u65B0")
       )
     },
-    authBlocked(snapshot, view) || Boolean(promptAuth) ? h14(AuthPrompt, { auth: promptAuth }) : null,
-    enabled2 ? null : h14("div", { className: "fshop-caption" }, "\u547D\u4EE4\u901A\u9053\u672A\u542F\u7528\uFF0C\u6682\u65F6\u65E0\u6CD5\u67E5\u8BE2\u552E\u540E\u8BB0\u5F55\u3002"),
-    list.length ? h14(
+    authBlocked(snapshot, view) || Boolean(promptAuth) ? h16(AuthPrompt, { auth: promptAuth }) : null,
+    enabled2 ? null : h16("div", { className: "fshop-caption" }, "\u547D\u4EE4\u901A\u9053\u672A\u542F\u7528\uFF0C\u6682\u65F6\u65E0\u6CD5\u67E5\u8BE2\u552E\u540E\u8BB0\u5F55\u3002"),
+    list.length ? h16(
       "div",
       { className: "fshop-stack" },
-      ...list.map((item) => h14(
+      ...list.map((item) => h16(
         "button",
         {
           type: "button",
@@ -6609,16 +7772,16 @@ function AfterSalesPage(props) {
             void controller.afterSaleGet(item.afterSaleSn);
           }
         },
-        h14(
+        h16(
           "div",
           { className: "fshop-service-record__head" },
-          h14("span", { className: "fshop-service-record__sn" }, item.afterSaleSn || "\u552E\u540E\u5355"),
-          h14(StatusPill, {
+          h16("span", { className: "fshop-service-record__sn" }, item.afterSaleSn || "\u552E\u540E\u5355"),
+          h16(StatusPill, {
             label: AFTER_SALE_STATUS[item.serviceStatus] || item.serviceStatus || "\u5904\u7406\u4E2D",
             tone: "muted"
           })
         ),
-        h14(
+        h16(
           "div",
           { className: "fshop-service-record__meta" },
           item.serviceType === "RETURN_GOODS" ? "\u9000\u8D27\u9000\u6B3E" : "\u4EC5\u9000\u6B3E",
@@ -6627,10 +7790,10 @@ function AfterSalesPage(props) {
           item.orderSn ? ` \xB7 \u8BA2\u5355 ${item.orderSn}` : ""
         )
       ))
-    ) : h14(Empty, {
+    ) : h16(Empty, {
       title: "\u6682\u65E0\u552E\u540E\u8BB0\u5F55",
       hint: "\u5728\u8BA2\u5355\u8BE6\u60C5\u91CC\u53EF\u4EE5\u5BF9\u5DF2\u4ED8\u6B3E\u8BA2\u5355\u7533\u8BF7\u552E\u540E\u3002",
-      action: h14(Button, {
+      action: h16(Button, {
         label: "\u53BB\u8BA2\u5355\u9875",
         variant: "secondary",
         disabled: !enabled2,
@@ -6638,7 +7801,7 @@ function AfterSalesPage(props) {
         }))("shop-orders", { revealIfOpened: true })
       })
     }),
-    selected ? h14(AfterSaleDetailCard, {
+    selected ? h16(AfterSaleDetailCard, {
       key: selected.afterSaleSn || "after-sale",
       controller,
       afterSale: selected,
@@ -6646,9 +7809,9 @@ function AfterSalesPage(props) {
       returnAddress: service.returnAddress,
       returnTraces: service.returnTraces
     }) : null,
-    note ? h14("div", { className: "fshop-form-error" }, note) : null,
-    h14(Notice, { tone: "info" }, "\u9000\u6B3E\u5230\u8D26\u4EE5\u5546\u57CE\u5904\u7406\u7ED3\u679C\u4E3A\u51C6\uFF0C\u7533\u8BF7\u9000\u6B3E\u91D1\u989D\u4E0D\u4EE3\u8868\u5DF2\u5230\u8D26\u3002"),
-    h14("div", { className: "fshop-caption", style: { color: T.muted } }, "\u552E\u540E\u5355\u8BE6\u60C5\u53EA\u5C55\u793A\u5546\u57CE\u8FD4\u56DE\u7684\u771F\u5B9E\u72B6\u6001\uFF1B\u6CA1\u6709\u6570\u636E\u65F6\u4E0D\u6CBF\u7528\u5386\u53F2\u9875\u9762\u3002")
+    note ? h16("div", { className: "fshop-form-error" }, note) : null,
+    h16(Notice, { tone: "info" }, "\u9000\u6B3E\u5230\u8D26\u4EE5\u5546\u57CE\u5904\u7406\u7ED3\u679C\u4E3A\u51C6\uFF0C\u7533\u8BF7\u9000\u6B3E\u91D1\u989D\u4E0D\u4EE3\u8868\u5DF2\u5230\u8D26\u3002"),
+    h16("div", { className: "fshop-caption", style: { color: T.muted } }, "\u552E\u540E\u5355\u8BE6\u60C5\u53EA\u5C55\u793A\u5546\u57CE\u8FD4\u56DE\u7684\u771F\u5B9E\u72B6\u6001\uFF1B\u6CA1\u6709\u6570\u636E\u65F6\u4E0D\u6CBF\u7528\u5386\u53F2\u9875\u9762\u3002")
   );
 }
 
@@ -6659,7 +7822,7 @@ var logo_light_default = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA4QAAAD7
 var LOGO_SRC = logo_light_default;
 
 // client/app.tsx
-var h15 = React16.createElement;
+var h17 = React18.createElement;
 var NAV = [
   { view: "home", label: "\u9996\u9875" },
   { view: "cart", label: "\u8D2D\u7269\u8F66" },
@@ -6667,29 +7830,29 @@ var NAV = [
   { view: "me", label: "\u6211\u7684" }
 ];
 function ShopApp(props) {
-  const [route, setRoute] = React16.useState(() => currentRoute());
-  React16.useEffect(() => {
+  const [route, setRoute] = React18.useState(() => currentRoute());
+  React18.useEffect(() => {
     setShopPaneMounted(true);
     return () => setShopPaneMounted(false);
   }, []);
-  React16.useEffect(() => subscribeRoutes(() => {
+  React18.useEffect(() => subscribeRoutes(() => {
     setRoute({ ...currentRoute() });
   }), []);
-  const lastSession = React16.useRef(props.sessionId);
-  React16.useEffect(() => {
+  const lastSession = React18.useRef(props.sessionId);
+  React18.useEffect(() => {
     if (lastSession.current === props.sessionId) return;
     lastSession.current = props.sessionId;
     resetNavigation();
   }, [props.sessionId]);
-  const checkedSession = React16.useRef("");
-  React16.useEffect(() => {
+  const checkedSession = React18.useRef("");
+  React18.useEffect(() => {
     if (!props.sessionId || checkedSession.current === props.sessionId) return;
     checkedSession.current = props.sessionId;
     void controllerFor(props.sessionId).authState();
   }, [props.sessionId]);
   const projection = readProjection(props.useProjection);
   const authOff = Boolean(projection && projection.commerce && projection.commerce.authOff === true);
-  React16.useEffect(() => {
+  React18.useEffect(() => {
     if (!props.sessionId) return;
     controllerFor(props.sessionId).setAuthBlocked(authOff);
   }, [props.sessionId, authOff]);
@@ -6701,8 +7864,8 @@ function ShopApp(props) {
   const ordersOp = commerce ? commerce.ordersOp : null;
   const ordersAt = commerce && commerce.orders && Number.isFinite(commerce.orders.at) ? commerce.orders.at : 0;
   const serviceAt = commerce && commerce.service && Number.isFinite(commerce.service.at) ? commerce.service.at : 0;
-  const signals = React16.useRef({ payment: 0, orders: 0, service: 0 });
-  React16.useEffect(() => {
+  const signals = React18.useRef({ payment: 0, orders: 0, service: 0 });
+  React18.useEffect(() => {
     if (!commerce) return;
     const orderSn = detectCreatedOrder(commerce);
     if (orderSn) {
@@ -6743,56 +7906,62 @@ function ShopApp(props) {
   let content;
   switch (route.view) {
     case "home":
-      content = h15(ShopHome, {
+      content = h17(ShopHome, {
         ...pageProps,
         onNavigate: (view) => navigateRoot(view)
       });
       break;
     case "recommendations":
-      content = h15(RecommendationsPage, pageProps);
+      content = h17(RecommendationsPage, pageProps);
+      break;
+    case "compare":
+      content = h17(ComparePage, pageProps);
+      break;
+    case "analysis":
+      content = h17(AnalysisPage, pageProps);
       break;
     case "product":
-      content = h15(DetailPage, pageProps);
+      content = h17(DetailPage, pageProps);
       break;
     case "cart":
-      content = h15(CartPage, pageProps);
+      content = h17(CartPage, pageProps);
       break;
     case "address":
-      content = h15(AddressPage, pageProps);
+      content = h17(AddressPage, pageProps);
       break;
     case "orders":
-      content = h15(OrdersPage, pageProps);
+      content = h17(OrdersPage, pageProps);
       break;
     case "service":
-      content = h15(ServiceCardPage, pageProps);
+      content = h17(ServiceCardPage, pageProps);
       break;
     case "checkout":
-      content = h15(CheckoutPage, pageProps);
+      content = h17(CheckoutPage, pageProps);
       break;
     case "after-sales":
-      content = h15(AfterSalesPage, pageProps);
+      content = h17(AfterSalesPage, pageProps);
       break;
     case "me":
-      content = h15(MePage, pageProps);
+      content = h17(MePage, pageProps);
       break;
     default:
       content = null;
   }
-  return h15(
+  return h17(
     "div",
     { className: "fshop-app" },
-    h15(
+    h17(
       "header",
       { className: "fshop-app__bar" },
-      h15(
+      h17(
         "div",
         { className: "fshop-app__brand" },
-        h15("img", { src: LOGO_SRC, alt: "filtmall", draggable: false })
+        h17("img", { src: LOGO_SRC, alt: "filtmall", draggable: false })
       ),
-      h15(
+      h17(
         "nav",
         { className: "fshop-app__nav", "aria-label": "\u7B5B\u7535\u8D2D\u7269\u5BFC\u822A" },
-        ...NAV.map((item) => h15(
+        ...NAV.map((item) => h17(
           "button",
           {
             type: "button",
@@ -6805,20 +7974,20 @@ function ShopApp(props) {
         ))
       )
     ),
-    h15(
+    h17(
       "div",
       { className: "fshop-app__body" },
       content
     ),
-    h15(FeedbackHost)
+    h17(FeedbackHost)
   );
 }
 
 // client/command-card.tsx
-var React17 = __toESM(require("react"), 1);
-var h16 = React17.createElement;
+var React19 = __toESM(require("react"), 1);
+var h18 = React19.createElement;
 function ShopCommandCard(_props) {
-  return h16("span", { className: "fshop-command-gone", hidden: true });
+  return h18("span", { className: "fshop-command-gone", hidden: true });
 }
 
 // client/shared/theme.ts
@@ -6938,7 +8107,12 @@ ${scope(".fm-reason")} { background: #2a2925; color: #d6d2c8; }
 ${scope(".fm-reason strong")} { color: #f0a7a1; }
 ${scope(".fm-reason .limit")} { color: #a7a49b; }
 ${scope(".fm-footer")} { border-top-color: rgba(255, 255, 255, 0.08); }
-${scope(".fm-cmp, .fm-src")} { color: #b4b1a8; }
+${scope(".fm-cmp, .fm-src")} { color: #f0a7a1; }
+${scope(".fm-cmp-box")} { background: #2a2925; border-color: rgba(255, 255, 255, 0.12); }
+${scope(".fm-cmp-hd")} { color: #b4b1a8; }
+${scope(".fm-cmp-row")} { color: #d6d2c8; border-top-color: rgba(255, 255, 255, 0.08); }
+${scope(".fm-cmp-platform")} { color: #f1efe8; }
+${scope(".fshop-brand-tag")} { background: #1f2b3d; border-color: rgba(143, 182, 230, 0.3); color: #8fb6e6; }
  { color: #a7a49b; }
  { background: #2a2925; border-color: rgba(255,255,255,.1); }
  { color: #d6d2c8; }
@@ -6982,6 +8156,61 @@ ${scope(".qr-stage")} { background: #2a2925; }
 ${scope(".qr-tab")} { background: #2b2a26; }
 /* A QR code needs a light quiet zone to stay scannable. */
 ${scope(".qr-box")} { background: #f3f2ee; }
+/* P3 cards & visual tokens (dark) */
+${scope(".fshop-match-pill")} { background: #1f2b3d; color: #8fb6e6; }
+${scope(".fshop-hit-tag")} { background: #1e3127; color: #82cfa0; }
+${scope(".fshop-hit-tag.is-muted")} { background: #33312c; color: #b4b1a8; }
+${scope(".fshop-caveat-bar")} { background: #2b251b; border-left-color: #d99b3d; color: #e6b468; }
+${scope(".fshop-unit-cmp-tag")} { background: #33312c; color: #c9c6bd; }
+${scope(".fshop-cite-sup")} { background: #223045; color: #8eb5e8; }
+${scope(".fshop-ref-list li.is-active")} { background: rgba(122, 168, 232, 0.16); border-radius: 5px; }
+${scope(".fshop-hist-tabs")} { border-bottom-color: #3b3a35; }
+${scope(".fshop-hist-tab")} { color: #b4b1a8; }
+${scope(".fshop-hist-tab.is-active")} { color: #f0a7a1; border-bottom-color: var(--fshop-accent); }
+${scope(".fshop-hist-card")} { background: #24231f; border-color: rgba(255, 255, 255, 0.12); color: var(--fshop-text); }
+${scope(".fshop-hist-card:hover")} { border-color: rgba(240, 167, 161, 0.45); }
+${scope(".fshop-p3-card")} { background: transparent; color: var(--fshop-text); }
+${scope(".fshop-p3-sec")} { background: #24231f; border-color: rgba(255, 255, 255, 0.12); color: #ece9e0; }
+${scope(".fshop-p3-sec.is-trust")} { background: #1d2c24; border-color: rgba(92, 201, 139, 0.34); }
+${scope(".fshop-p3-sec.is-cite")} { background: #23262d; border-color: rgba(122, 168, 232, 0.24); }
+${scope(".fshop-p3-sec.is-depuff")} { background: #24231f; border-color: rgba(255, 255, 255, 0.12); }
+${scope(".fshop-p3-sec-hd h4")} { color: var(--fshop-text); }
+${scope(".fshop-ref-list")} { color: #e4e1d8; }
+${scope(".fshop-cite-toggle")} { background: #23262d; color: #c9d3e0; }
+${scope(".fshop-cite-toggle strong")} { color: #eef2f7; }
+${scope(".fshop-action-bridge")} { background: #252420; border-color: #383630; color: #d6d2c8; }
+${scope(".fshop-bridge-btn")} { background: #2f2d28; border-color: #4a4840; color: #f1efe8; }
+${scope(".fshop-bridge-btn:hover:not(:disabled)")} { border-color: var(--fshop-accent); color: #f0a7a1; }
+${scope(".fshop-trust-tag")} { background: #22372b; border-color: rgba(92, 201, 139, 0.38); color: #8fd9ac; }
+${scope(".fshop-cmp-col")} { background: #24231f; border-color: rgba(255, 255, 255, 0.12); }
+${scope(".fshop-cmp-col.is-primary")} { border-color: rgba(240, 167, 161, 0.45); background: #2c2220; }
+${scope(".fshop-cmp-col-img")} { background: #f3f2ee; }
+${scope(".fshop-cmp-kv")} { border-top-color: rgba(255, 255, 255, 0.09); }
+${scope(".fshop-cmp-kv b")} { color: #b4b1a8; }
+${scope(".fshop-depuff-item")} { background: #2b251b; border-color: #524024; border-left-color: #d99b3d; color: #ece2d0; }
+${scope(".fshop-depuff-claim")} { color: #f2c072; }
+${scope(".fshop-bridge-banner.is-instock")} { background: #1d2c24; border-color: rgba(92, 201, 139, 0.32); color: #8fd9ac; }
+${scope(".fshop-bridge-banner.is-offsite")} { background: #1e2633; border-color: rgba(122, 168, 232, 0.28); color: #a7c4e8; }
+${scope(".fshop-pc-box")} { background: #292824; border-color: rgba(255, 255, 255, 0.1); color: #e4e1d8; }
+${scope(".fshop-pc-box.is-pro")} { background: #1f2b24; border-color: rgba(92, 201, 139, 0.24); }
+${scope(".fshop-pc-box.is-con")} { background: #2b251b; border-color: rgba(217, 155, 61, 0.24); }
+${scope(".fshop-pc-title-pro")} { color: #7fd3a0; }
+${scope(".fshop-pc-title-con")} { color: #e8b05c; }
+${scope(".fshop-param-grp")} { background: #24231f; border-color: rgba(255, 255, 255, 0.1); }
+${scope(".fshop-param-grp-t")} { color: #c9c6bd; border-bottom-color: rgba(255, 255, 255, 0.1); }
+${scope(".fshop-p3-sku-pill")} { background: #2b2a26; border-color: #494740; color: #d6d2c8; }
+${scope(".fshop-p3-sku-pill.is-cur")} { background: #3a2321; border-color: var(--fshop-accent); color: #f0a7a1; }
+${scope(".fshop-ver-pill")} { background: #2d2c27; color: #c9c6bd; }
+${scope(".fshop-p3-order-row")} { background: #2a2925; border-color: rgba(255, 255, 255, 0.12); color: var(--fshop-text); }
+${scope(".fshop-p3-src-link")} { color: #f0a7a1; }
+${scope(".fshop-rev-summary")} { background: #2d2518; border-color: rgba(232, 176, 92, 0.28); color: #ece6d8; }
+${scope(".fshop-rev-item")} { background: #24231f; border-color: rgba(255, 255, 255, 0.1); }
+${scope(".fshop-rev-head")} { color: #ecebe6; }
+${scope(".fshop-rev-meta")} { color: #a9a79f; }
+${scope(".fshop-rev-body")} { color: #e4e1d8; }
+${scope(".fshop-rev-disc")} { color: #a9a79f; }
+${scope(".fshop-rev-badge")} { background: #1c2a3d; color: #9bc2f7; border-color: rgba(139, 184, 255, 0.3); }
+${scope(".fshop-rev-badge.is-buyer")} { background: #192d22; color: #7fd3a0; border-color: rgba(110, 231, 168, 0.3); }
 `;
 }
 var SHOP_CSS = `
@@ -8187,6 +9416,563 @@ var SHOP_CSS = `
 .fshop-command-gone { display: none !important; }
 
 /* ------------------------------------------------------------------ */
+/* P3 Cards & Visual Tokens (Light - Polished)                         */
+/* ------------------------------------------------------------------ */
+.fshop-match-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #f0f5fc;
+  color: #2b5788;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.fshop-hit-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #eff7f2;
+  color: #226142;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fshop-hit-tag.is-muted {
+  background: var(--fshop-soft, #f4f3ee);
+  color: var(--fshop-faint, #706f68);
+}
+.fshop-caveat-bar {
+  margin-top: 2px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: #fffaf0;
+  border: 1px solid #ecd9b0;
+  border-left: 3px solid #c9811a;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #5c3a09;
+  overflow-wrap: anywhere;
+}
+.fshop-unit-cmp-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #efefea;
+  color: #5b5a52;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fshop-cite-sup {
+  display: inline-block;
+  font-size: 10px;
+  line-height: 1;
+  padding: 1px 4px;
+  margin-left: 2px;
+  border-radius: 3px;
+  background: #eef3f9;
+  color: #366092;
+  font-weight: 700;
+  vertical-align: super;
+}
+.fshop-cite-sup.is-clickable {
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 120ms ease, filter 120ms ease;
+}
+.fshop-cite-sup.is-clickable:hover { filter: brightness(0.92); transform: translateY(-1px); }
+.fshop-ref-list li.is-active {
+  background: rgba(43, 87, 136, 0.1);
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+.fshop-p3-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--fshop-text, #1a1a18);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+.fshop-p3-card .fm-reason {
+  font-size: 13px;
+  line-height: 1.68;
+  padding: 10px 12px;
+  color: var(--fshop-text, #1a1a18);
+}
+.fshop-p3-sec {
+  border: 1px solid #e6e4dc;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #ffffff;
+  color: #1f1f1c;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+.fshop-p3-sec.is-trust {
+  border: 1px solid rgba(34, 97, 66, 0.28);
+  border-radius: 10px;
+  padding: 11px 13px;
+  background: #f5faf7;
+}
+.fshop-p3-sec.is-cite {
+  border: 1px solid #dce5f2;
+  border-radius: 10px;
+  padding: 11px 13px;
+  background: #f7f9fc;
+}
+.fshop-p3-sec.is-depuff {
+  background: #ffffff;
+  border-color: #e6e4dc;
+}
+.fshop-cite-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  border: 1px solid #dce5f2;
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: #f7f9fc;
+  color: #364152;
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: filter 120ms ease;
+}
+.fshop-cite-toggle:hover { filter: brightness(0.97); }
+.fshop-cite-toggle strong { color: #1a2433; font-weight: 680; }
+.fshop-action-bridge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1px solid #e6e4dc;
+  font-size: 12.5px;
+  color: #3a3a35;
+}
+.fshop-bridge-btn {
+  border: 1px solid #d5d2c8;
+  background: #ffffff;
+  color: #1a1a18;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+.fshop-bridge-btn:hover:not(:disabled) { border-color: var(--fshop-accent, #c4382f); color: var(--fshop-accent, #c4382f); }
+.fshop-bridge-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.fshop-p3-sec-hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.fshop-p3-sec-hd h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 720;
+  color: #141412;
+}
+.fshop-p3-sec-hd span {
+  font-size: 11.5px;
+  color: #6b6a63;
+}
+.fshop-p3-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.fshop-trust-tag {
+  font-size: 11px;
+  padding: 2.5px 7px;
+  border-radius: 4px;
+  background: #ffffff;
+  border: 1px solid rgba(34, 97, 66, 0.28);
+  color: #226142;
+  font-weight: 600;
+}
+.fshop-brand-tag {
+  font-size: 11px;
+  padding: 2.5px 7px;
+  border-radius: 4px;
+  background: #f0f5fc;
+  border: 1px solid rgba(43, 87, 136, 0.22);
+  color: #2b5788;
+  font-weight: 600;
+}
+.fshop-p3-src-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--fshop-accent, #c4382f);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.fshop-p3-src-link:hover { text-decoration: underline; }
+.fshop-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.fshop-cmp-col {
+  background: var(--fshop-surface, #ffffff);
+  border: 1px solid #e7e5de;
+  border-radius: 10px;
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  cursor: pointer;
+  transition: border-color 140ms ease;
+}
+.fshop-cmp-col:hover { border-color: var(--fshop-accent, #c4382f); }
+.fshop-cmp-col.is-primary { border: 1.25px solid rgba(196, 56, 47, 0.42); }
+.fshop-cmp-col-img {
+  width: 100%;
+  height: 96px;
+  border-radius: 8px;
+  background: var(--fshop-media-bg, #f8f7f3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  overflow: hidden;
+}
+.fshop-cmp-col-img img {
+  max-width: 84px;
+  max-height: 84px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+.fshop-cmp-col-title {
+  font-size: 13px;
+  font-weight: 680;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.fshop-cmp-kv {
+  font-size: 11.5px;
+  line-height: 1.45;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(0, 0, 0, 0.08);
+  overflow-wrap: anywhere;
+}
+.fshop-cmp-kv b {
+  color: var(--fshop-muted, #55544e);
+  display: block;
+  font-size: 11px;
+}
+.fshop-cmp-actions {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  gap: 6px;
+}
+.fshop-cmp-cta { flex: 1 1 auto; justify-content: center; }
+.fshop-hist-tabs {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--fshop-border, #e2e1da);
+  padding: 0 2px;
+}
+.fshop-hist-tab {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--fshop-muted, #4b4a45);
+  padding: 6px 2px 8px;
+  margin-bottom: -1px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+.fshop-hist-tab:hover { color: var(--fshop-text, #1a1a18); }
+.fshop-hist-tab.is-active {
+  color: var(--fshop-accent, #c4382f);
+  border-bottom-color: var(--fshop-accent, #c4382f);
+  font-weight: 700;
+}
+.fshop-hist-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--fshop-border, #e2e1da);
+  border-radius: 10px;
+  background: var(--fshop-surface, #ffffff);
+  color: var(--fshop-text, #1a1a18);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+.fshop-hist-card:hover {
+  border-color: var(--fshop-accent, #c4382f);
+  transform: translateY(-1px);
+}
+.fshop-hist-card__title {
+  font-size: 13.5px;
+  font-weight: 680;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.fshop-depuff-item {
+  background: #fffcf5;
+  border: 1px solid #efe0bd;
+  border-left: 3px solid #c9811a;
+  border-radius: 6px;
+  padding: 9px 11px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #1f1f1c;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.fshop-depuff-claim { font-weight: 700; color: #7c4a08; font-size: 13px; }
+.fshop-bridge-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.fshop-bridge-banner.is-instock { background: #eef7f1; border: 1px solid #c5e3cf; color: #165233; }
+.fshop-bridge-banner.is-offsite { background: #eef4fc; border: 1px solid #c8dcf7; color: #1a447a; }
+.fshop-pros-cons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.fshop-pc-box {
+  background: #fafaf7;
+  border: 1px solid #e8e6de;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #1f1f1c;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fshop-pc-box.is-pro { background: #f6fbf8; border-color: #d2e8da; }
+.fshop-pc-box.is-con { background: #fdfaf3; border-color: #efe1c2; }
+.fshop-pc-title-pro { color: #185c3a; font-size: 13px; }
+.fshop-pc-title-con { color: #7c4a08; font-size: 13px; }
+.fshop-param-grp {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.09);
+  border-radius: 7px;
+  padding: 7px 9px;
+}
+.fshop-param-grp-t {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--fshop-muted, #55544e);
+  margin-bottom: 5px;
+  padding-bottom: 3px;
+  border-bottom: 1px dashed #e6e5de;
+}
+.fshop-param-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+  font-size: 11.8px;
+  overflow-wrap: anywhere;
+}
+.fshop-param-grid span { color: var(--fshop-faint, #706f68); }
+.fshop-ref-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.68;
+  color: #1f1f1c;
+  overflow-wrap: anywhere;
+}
+.fshop-ref-list.is-disc { list-style: disc; }
+.fshop-p3-sku-pill {
+  font-size: 11.5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--fshop-border, #e2e1da);
+  background: #ffffff;
+  color: var(--fshop-text, #3a3a35);
+}
+.fshop-p3-sku-pill.is-cur {
+  border-color: var(--fshop-accent, #c4382f);
+  background: var(--fshop-accent-weak, #fdf1f0);
+  color: var(--fshop-accent, #c4382f);
+  font-weight: 600;
+}
+.fshop-p3-sku-pill.is-out { opacity: 0.5; text-decoration: line-through; }
+.fshop-ver-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #f2f1ec;
+  color: #43423c;
+  margin-top: 4px;
+}
+.fshop-p3-order-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--fshop-border, #e2e1da);
+  border-radius: 9px;
+  background: var(--fshop-surface, #ffffff);
+  color: var(--fshop-text, #1a1a18);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.fshop-p3-order-row:hover { border-color: var(--fshop-accent, #c4382f); }
+.fshop-rev-summary {
+  background: #fffaf0;
+  border: 1px solid #ecdcb9;
+  border-radius: 7px;
+  padding: 9px 11px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #1f1f1c;
+  overflow-wrap: anywhere;
+}
+.fshop-rev-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fshop-rev-item {
+  background: #fafaf7;
+  border: 1px solid #e6e4dc;
+  border-radius: 8px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.fshop-rev-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: #1a1a18;
+}
+.fshop-rev-head__left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.fshop-rev-meta {
+  font-size: 11.5px;
+  color: var(--fshop-faint, #6e6c65);
+  overflow-wrap: anywhere;
+}
+.fshop-rev-body {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #1f1f1c;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fshop-rev-disc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--fshop-faint, #6e6c65);
+  overflow-wrap: anywhere;
+}
+.fshop-rev-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #edf4ff;
+  color: #1f5599;
+  border: 1px solid #cfe0f7;
+  white-space: nowrap;
+}
+.fshop-rev-badge.is-buyer {
+  background: #eaf5ee;
+  color: #1d6b43;
+  border-color: #c2e2ce;
+}
+@container (max-width: 440px) {
+  .fshop-compare-grid,
+  .fshop-pros-cons,
+  .fshop-param-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .fshop-compare-grid,
+  .fshop-pros-cons,
+  .fshop-param-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Dark theme                                                          */
 /* The host attribute is authoritative (it follows the DSH "appearance" */
 /* setting, including the explicit light/dark choices); the OS media   */
@@ -8222,7 +10008,7 @@ var SHOP_TARGET_MARK = "__shopTarget";
 var SHOP_REVEAL_MARK = "__shopReveal";
 function ShopGuideIcon(props) {
   const size = typeof props.size === "number" && props.size > 0 ? props.size : 16;
-  return React18.createElement("img", {
+  return React20.createElement("img", {
     src: logo_mark_default,
     alt: "",
     draggable: false,
@@ -8308,11 +10094,11 @@ var plugin = {
       const params = props && props.params && typeof props.params === "object" ? props.params : {};
       const targeted = Boolean(params[SHOP_TARGET_MARK]);
       const revealOnly = Boolean(params[SHOP_REVEAL_MARK]);
-      React18.useEffect(() => {
+      React20.useEffect(() => {
         if (consumePaneTargetPending()) return;
         if (!targeted && !revealOnly) navigateRoot("home");
       }, []);
-      return React18.createElement(ShopApp, props);
+      return React20.createElement(ShopApp, props);
     }
     ctx.effect(
       () => ctx.slots.register(
@@ -8359,7 +10145,8 @@ var plugin = {
     navigateRoot,
     currentRoute,
     controllerFor,
-    pages: { ShopHome, DetailPage, CartPage, AddressPage, OrdersPage, CheckoutPage, AfterSalesPage, MePage, RecommendationsPage, ServiceCardPage },
+    pages: { ShopHome, DetailPage, CartPage, AddressPage, OrdersPage, CheckoutPage, AfterSalesPage, MePage, RecommendationsPage, ComparePage, AnalysisPage, ServiceCardPage },
+    p3: { FmCompareCard, FmDetailCard, FmAnalysisCard, FmOrdersCard },
     feedback: { getLastConfirmForTests, resetFeedbackForTests },
     state: {
       sendPromptToSession,

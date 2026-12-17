@@ -66,8 +66,10 @@ const DETAIL_RE = /详细(说|讲|介绍|说明|展开|点)|(说|讲|介绍)得?
  * detail, or a two-product comparison. The user's wording wins over the product count, because
  * "对比这两款" legitimately returns two products while "推荐两款" returns two as a list.
  */
-function discoveryMode(text, products) {
+function discoveryMode(text, products, result) {
   const value = typeof text === 'string' ? text : ''
+  if (result && result.compareCard) return 'compare'
+  if (result && result.detailCard) return 'detail'
   if (COMPARE_RE.test(value)) return 'compare'
   if (DETAIL_RE.test(value)) return 'detail'
   return Array.isArray(products) && products.length === 1 ? 'detail' : 'recommend'
@@ -119,9 +121,21 @@ function detailFirst(products, answer) {
   return hit ? [hit, ...products.filter((product) => product !== hit)] : products
 }
 
+function compactOrdersCard(ordersCard) {
+  if (!ordersCard || typeof ordersCard !== 'object') return null
+  const list = Array.isArray(ordersCard.orders) ? ordersCard.orders : []
+  return {
+    ...ordersCard,
+    orders: list.slice(0, 3),
+    totalCount: Number.isInteger(ordersCard.totalCount) && ordersCard.totalCount >= list.length
+      ? ordersCard.totalCount
+      : list.length,
+  }
+}
+
 function cardsFrom(result, text) {
   const products = clipProducts(enrichProducts(result.products, result.answer))
-  const mode = discoveryMode(text, products)
+  const mode = discoveryMode(text, products, result)
   const ordered = mode === 'detail' ? detailFirst(products, result.answer) : products
   const body = mode === 'recommend' ? buildRecommendationBody(ordered, result.answer) : ''
   return {
@@ -130,6 +144,10 @@ function cardsFrom(result, text) {
     answer: cleanAnswer(result.answer),
     body,
     products: ordered,
+    detailCard: result.detailCard || null,
+    compareCard: result.compareCard || null,
+    analysisCard: result.analysisCard || null,
+    ordersCard: compactOrdersCard(result.ordersCard),
     authorization: result.authorization
       ? { url: result.authorization.url, expiresAt: result.authorization.expiresAt }
       : null,

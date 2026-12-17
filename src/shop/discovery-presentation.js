@@ -96,7 +96,10 @@ export function enrichProducts(products, answer) {
       ...product,
       reason: reason || (overview ? overview.slice(0, MAX_REASON_FALLBACK) : ''),
       caveat,
-      matchPercent: scoreToPercent(product.score),
+      matchPercent:
+        typeof product.matchPercent === 'number' && Number.isFinite(product.matchPercent)
+          ? product.matchPercent
+          : scoreToPercent(product.score),
     }
   })
 }

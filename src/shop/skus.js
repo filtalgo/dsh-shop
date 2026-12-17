@@ -2,6 +2,13 @@ import { identifier } from './args.js'
 import { failureResult, recordSample } from './common.js'
 import { customerServiceUrlFrom } from './customer-link.js'
 import { encodeMachineBlock } from './machine.js'
+import {
+  normalizeBrandProfile,
+  normalizeDetailReviews,
+  normalizePriceSamples,
+  normalizeRegulatoryEvidence,
+  normalizeTrust,
+} from '../control/normalize.js'
 
 /** Read-only product/SKU lookups. These gateway tools are public; no member token is needed. */
 const OPS = ['sku-list', 'sku-detail']
@@ -278,8 +285,28 @@ function normalizeDetail(value, skuId) {
   const skus = rawSkus
     .map((sku) => normalizeSku(sku, data, defaultSkuId, skuId))
     .filter(Boolean)
+  const goodsId = text(
+    data.spu_id,
+    data.spuId,
+    data.goods_id,
+    data.goodsId,
+    source.spu_id,
+    source.spuId,
+    source.goods_id,
+    source.goodsId,
+    skus[0] && skus[0].spuId,
+  )
+  const rawSamples = Array.isArray(data.price_samples)
+    ? data.price_samples
+    : (priceAdvantage && Array.isArray(priceAdvantage.samples) ? priceAdvantage.samples : [])
+  const priceSamples = normalizePriceSamples(rawSamples)
+  const trust = normalizeTrust(data.trust || source.trust)
+  const brandProfile = normalizeBrandProfile(data.brand_profile || data.brandProfile || (object(data.brand) ? data.brand : null))
+  const regulatoryEvidence = normalizeRegulatoryEvidence(data.regulatory_evidence || source.regulatory_evidence)
+  const reviews = normalizeDetailReviews(data.reviews || source.reviews)
   return {
     skuId: text(data.sku_id, data.skuId, data.id, skuId),
+    goodsId,
     title: text(data.title, data.name, source.title, source.name),
     price: money(data.price ?? source.price),
     originalPrice: money(data.original_price ?? data.originalPrice ?? data.market_price ?? source.original_price),
@@ -288,6 +315,11 @@ function normalizeDetail(value, skuId) {
     params: rawParams,
     priceAdvantage: priceAdvantage || null,
     advantage: normalizeAdvantage(priceAdvantage),
+    priceSamples,
+    trust,
+    brandProfile,
+    regulatoryEvidence,
+    reviews,
     productDocument: text(data.product_document, data.productDocument, source.product_document, source.productDocument),
     image: safeImage(data.image ?? data.image_url ?? source.image ?? source.image_url),
     brand: text(data.brand, data.brand_name, source.brand, source.brand_name),
@@ -326,13 +358,78 @@ export function createSkuOps({ gateway, metrics, now = () => Date.now(), timeout
     return value
   }
 
-  async function detail(skuId) {
+  async function detail(skuId, { goodsId: requestedGoodsId = '' } = {}) {
     const result = await gateway.callTool('get_product_details', {
       productIds: [skuId],
     }, { anonymous: true, timeoutMs })
     const value = normalizeDetail(result, skuId)
     const customerServiceUrl = customerServiceUrlFrom(result)
     if (customerServiceUrl) value.customerServiceUrl = customerServiceUrl
+    const targetGoodsId = requestedGoodsId || value.goodsId || ''
+    // Best-effort P3 trust, regulatory evidence & local verified review enrichment;
+    // silently ignored when the gateway does not expose these tools so product details never fail.
+    if (targetGoodsId || value.title) {
+      const enrichTimeout = Math.min(timeoutMs, 3_500)
+      const reviewTimeout = Math.min(timeoutMs, 2_500)
+      const [trustRaw, evidenceRaw, feedbackRaw] = await Promise.all([
+        !targetGoodsId || value.trust
+          ? Promise.resolve(null)
+          : gateway.callTool('get_product_trust', { goodsId: targetGoodsId }, { anonymous: true, timeoutMs: enrichTimeout }).catch(() => null),
+        !targetGoodsId || (value.regulatoryEvidence && value.regulatoryEvidence.length)
+          ? Promise.resolve(null)
+          : gateway.callTool('get_product_evidence', { goodsId: targetGoodsId }, { anonymous: true, timeoutMs: enrichTimeout }).catch(() => null),
+        value.reviews || !value.title
+          ? Promise.resolve(null)
+          : gateway.callTool('product_feedback_get', {
+              goodsName: value.title,
+              type: 'tester_review',
+              pageNumber: 1,
+              pageSize: 5,
+            }, { anonymous: true, timeoutMs: reviewTimeout }).catch(() => null),
+      ])
+      if (trustRaw && !value.trust) {
+        const trustObj = object(trustRaw.trust) || object(trustRaw.data) || object(trustRaw)
+        const normalizedTrust = normalizeTrust(trustObj)
+        if (normalizedTrust) value.trust = normalizedTrust
+      }
+      if (evidenceRaw && (!value.regulatoryEvidence || !value.regulatoryEvidence.length)) {
+        const rawList = Array.isArray(evidenceRaw.regulatory_evidence)
+          ? evidenceRaw.regulatory_evidence
+          : (Array.isArray(evidenceRaw.evidences)
+              ? evidenceRaw.evidences
+              : (Array.isArray(evidenceRaw.items) ? evidenceRaw.items : []))
+        const normalizedEv = normalizeRegulatoryEvidence(rawList)
+        if (normalizedEv.length) value.regulatoryEvidence = normalizedEv
+      }
+      if (feedbackRaw && !value.reviews) {
+        const page = object(feedbackRaw.result) || object(feedbackRaw.data) || object(feedbackRaw)
+        const records = page && Array.isArray(page.records) ? page.records : []
+        const buyerRows = []
+        const testerRows = []
+        for (const row of records) {
+          const item = object(row)
+          if (!item) continue
+          const content = text(item.content)
+          if (!content || /^(?:系统默认好评|默认好评|此用户没有填写评价|该用户没有填写评价|用户未填写评价)[。！!.、\s]*$/u.test(content)) {
+            continue
+          }
+          const rawType = text(item.sourceType, item.source_type).toUpperCase()
+          if (rawType === 'PLATFORM_BUYER_REVIEW' || rawType === 'BUYER_REVIEW') {
+            buyerRows.push({ ...item, source_type: 'BUYER_REVIEW' })
+          } else if (rawType === 'TESTER_FEEDBACK' || rawType === 'TESTER_REVIEW') {
+            testerRows.push({ ...item, source_type: 'TESTER_FEEDBACK' })
+          }
+        }
+        const ordered = [...buyerRows, ...testerRows].slice(0, 3)
+        if (ordered.length) {
+          const normalizedReviews = normalizeDetailReviews({
+            buyer_count: buyerRows.length,
+            items: ordered,
+          })
+          if (normalizedReviews) value.reviews = normalizedReviews
+        }
+      }
+    }
     return value
   }
 
@@ -381,12 +478,13 @@ export function createSkuOps({ gateway, metrics, now = () => Date.now(), timeout
       }
 
       const skuId = identifier(args.skuId) || identifier(args.sku_id) || identifier(args.sku)
+      const goodsId = identifier(args.goodsId) || identifier(args.goods_id) || identifier(args.goods)
       if (!skuId) {
         const result = { kind: 'error', text: '缺少 SKU 编号' }
         record(op, startedAt, result)
         return result
       }
-      const value = await detail(skuId)
+      const value = await detail(skuId, { goodsId })
       const result = {
         kind: 'success',
         text: encodeMachineBlock('已加载规格详情', {

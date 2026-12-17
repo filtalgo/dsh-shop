@@ -3,7 +3,7 @@ import { createTransport } from './transport.js'
 import { createIdentity } from './identity.js'
 import { createSessionManager } from './session.js'
 import { fetchDocuments, extractAnswer } from './documents.js'
-import { cleanText, collectProducts } from './normalize.js'
+import { cleanText, collectP3Cards, collectProducts } from './normalize.js'
 import { inferReferencedProducts, mergeCatalog } from './product-catalog.js'
 
 const AUTHORIZATION_PROVIDER = 'filtmall'
@@ -341,6 +341,7 @@ export function createControlClient({
     })
     const { text: answer, source: answerSource } = extractAnswer(documents, requestId)
     const products = collectProducts(documents)
+    const p3 = collectP3Cards(documents)
     // Keep the products this conversation has shown. Follow-up answers (comparison, a
     // single-product question) are prose-only, so cards are rebuilt from this catalog.
     if (products.length) {
@@ -375,6 +376,10 @@ export function createControlClient({
       answerSource,
       products: cards,
       productsInferred: cards !== products,
+      detailCard: p3.detailCard,
+      compareCard: p3.compareCard,
+      analysisCard: p3.analysisCard,
+      ordersCard: p3.ordersCard,
       authorization,
       customerService: findCustomerService(documents),
       sessionId,

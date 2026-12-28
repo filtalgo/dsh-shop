@@ -8,6 +8,66 @@
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+function trimId(value) {
+  if (typeof value === 'string') return value.trim()
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value).trim()
+  return ''
+}
+
+/**
+ * Stable cache keys for one customer-service target.
+ *
+ * Returns an ordered list of keys from most specific to aliases so callers can look up and
+ * populate shared entries across goods/SKU or after-sale/order contexts. Empty identities
+ * always produce `[]`.
+ */
+export function customerServiceCacheKeys(input = {}) {
+  const source = input && typeof input === 'object' ? input : {}
+  const scene = trimId(source.scene) || 'general'
+  const orderSn = trimId(source.orderSn)
+  const afterSaleSn = trimId(source.afterSaleSn)
+  const goodsId = trimId(source.goodsId)
+  const skuId = trimId(source.skuId)
+  const storeId = trimId(source.storeId)
+
+  if (scene === 'order') return orderSn ? [`order|${orderSn}`] : []
+  if (scene === 'after_sale') {
+    if (afterSaleSn) {
+      return [`after_sale|${afterSaleSn}`, ...(orderSn ? [`order|${orderSn}`] : [])]
+    }
+    return orderSn ? [`after_sale|${orderSn}`, `order|${orderSn}`] : []
+  }
+  if (scene === 'product') {
+    if (goodsId && skuId) {
+      return [
+        `product|${goodsId}|${skuId}`,
+        `product|${goodsId}`,
+        ...(skuId !== goodsId ? [`product|${skuId}`] : []),
+      ]
+    }
+    if (goodsId) return [`product|${goodsId}`]
+    if (skuId) return [`product|${skuId}`]
+    return []
+  }
+  return storeId ? [`general|${storeId}`] : []
+}
+
+/** Build a concise Chinese prompt for handing customer-service lookup off to the chat agent. */
+export function buildCustomerServicePrompt(input = {}) {
+  const source = input && typeof input === 'object' ? input : {}
+  const title = trimId(source.title)
+  const orderSn = trimId(source.orderSn)
+  const afterSaleSn = trimId(source.afterSaleSn)
+  const storeName = trimId(source.storeName)
+
+  if (title && orderSn) return `帮我联系「${title}」（订单号 ${orderSn}）的商家客服`
+  if (title) return `帮我联系「${title}」的商家客服`
+  if (orderSn) return `帮我联系「${orderSn}」的商家客服`
+  if (afterSaleSn) return `帮我联系「${afterSaleSn}」的商家客服`
+  if (storeName) return `帮我联系「${storeName}」的商家客服`
+  return '帮我联系商家客服'
+}
+
 export function createServiceCache({
   store,
   now = () => Date.now(),

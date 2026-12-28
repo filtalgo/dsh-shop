@@ -43,6 +43,78 @@ function toolErrorMessage(result) {
 }
 
 /**
+ * Per-tool timeout overrides for slow public research/enrichment MCP tools.
+ * Transaction calls stay on the default 8s timeout.
+ */
+export const SLOW_TOOL_TIMEOUTS = Object.freeze({
+  product_research_collect: 45_000,
+  external_product_search: 25_000,
+  web_search: 25_000,
+  product_feedback_get: 20_000,
+  search_makeup_components: 20_000,
+  platform_knowledge_search: 20_000,
+  get_spu_detail: 10_000,
+})
+
+function stableStringify(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value)
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
+  const keys = Object.keys(value).sort()
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`
+}
+
+/**
+ * Wrap a gateway client with bounded in-memory TTL caching and slow-tool timeout defaults.
+ * Failed calls are never cached; callers' `timeoutMs` and `signal` always win.
+ */
+export function createCachedGateway(gateway, {
+  defaultTtlMs = 4 * 60 * 1000,
+  maxEntries = 200,
+  now = () => Date.now(),
+} = {}) {
+  const cache = new Map()
+
+  function prune(current) {
+    for (const [key, entry] of cache) {
+      if (entry.expiresAt <= current) cache.delete(key)
+    }
+    while (cache.size > maxEntries) {
+      const oldest = cache.keys().next().value
+      if (oldest === undefined) break
+      cache.delete(oldest)
+    }
+  }
+
+  async function callTool(name, args = {}, options = {}) {
+    const ttl = Number.isFinite(options.cacheTtlMs) ? options.cacheTtlMs : defaultTtlMs
+    const useCache = ttl > 0 && options.noCache !== true
+    const authTag = options.accessToken ? ':member' : ''
+    const key = useCache ? `${name}${authTag}:${stableStringify(args)}` : ''
+    const current = now()
+    if (useCache) {
+      const hit = cache.get(key)
+      if (hit && hit.expiresAt > current) return hit.value
+      if (hit) cache.delete(key)
+    }
+    const timeoutMs = options.timeoutMs !== undefined ? options.timeoutMs : SLOW_TOOL_TIMEOUTS[name]
+    const nextOptions = timeoutMs !== undefined ? { ...options, timeoutMs } : options
+    const value = await gateway.callTool(name, args, nextOptions)
+    if (useCache) {
+      cache.set(key, { expiresAt: now() + ttl, value })
+      prune(now())
+    }
+    return value
+  }
+
+  return {
+    endpoint: gateway.endpoint,
+    listTools: (options) => gateway.listTools(options),
+    callTool,
+    clearCache: () => cache.clear(),
+  }
+}
+
+/**
  * The shopping gateway client: JSON-RPC over HTTP, member bearer only.
  *
  * It owns transport concerns (headers, envelope validation, timeout, error mapping) and
@@ -53,6 +125,7 @@ export function createGatewayClient({
   fetchImpl = globalThis.fetch,
   timeoutMs = 8_000,
   clientVersion = '0.0.0',
+  getAttributionContext = null,
 } = {}) {
   if (!origin) throw new GatewayError('BAD_CONFIG', '缺少网关地址')
   const endpoint = new URL('/gateway/mcp', origin).toString()
@@ -133,6 +206,36 @@ export function createGatewayClient({
 
   /** Call one gateway tool and return its unwrapped result. */
   async function callTool(name, args = {}, options = {}) {
+    const meta = {
+      'io.modelcontextprotocol/protocolVersion': GATEWAY_PROTOCOL_VERSION,
+      'io.modelcontextprotocol/clientCapabilities': {},
+      'io.modelcontextprotocol/clientInfo': { name: CLIENT_NAME, version: clientVersion },
+    }
+    const provided = typeof getAttributionContext === 'function'
+      ? await Promise.resolve(getAttributionContext({ name, args, options })).catch(() => null)
+      : null
+    const merged = {
+      ...(provided && typeof provided === 'object' ? provided : {}),
+      ...(options.attribution && typeof options.attribution === 'object' ? options.attribution : {}),
+    }
+    for (const key of ['visitor_id', 'chat_session_id', 'journey_id', 'action_id']) {
+      if (typeof merged[key] === 'string' && merged[key].trim()) {
+        meta[key] = merged[key].trim()
+      }
+    }
+    if (typeof options.actionId === 'string' && options.actionId.trim()) {
+      meta.action_id = options.actionId.trim()
+    }
+    if (
+      options.skipFunnel === true
+      || options.internalLookup === true
+      || merged.skip_funnel === true
+    ) {
+      meta.skip_funnel = true
+    }
+    if (options.internalLookup === true || merged.internal_lookup === true) {
+      meta.internal_lookup = true
+    }
     const request = {
       jsonrpc: '2.0',
       id: randomUUID(),
@@ -140,11 +243,7 @@ export function createGatewayClient({
       params: {
         name,
         arguments: args,
-        _meta: {
-          'io.modelcontextprotocol/protocolVersion': GATEWAY_PROTOCOL_VERSION,
-          'io.modelcontextprotocol/clientCapabilities': {},
-          'io.modelcontextprotocol/clientInfo': { name: CLIENT_NAME, version: clientVersion },
-        },
+        _meta: meta,
       },
     }
     const result = await post(request, options)

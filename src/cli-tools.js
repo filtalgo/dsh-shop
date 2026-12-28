@@ -1,3 +1,4 @@
+import { normalizeCustomerServiceUrl } from './env-origin.js'
 import { decodeMachineBlock, encodeMachineBlock, machineSummary, maskMobiles } from './shop/machine.js'
 import { serialize, sessionKeyOfExecution } from './shop/queue.js'
 import { SHOP_CARDS_MARKER } from './projection.js'
@@ -692,18 +693,21 @@ export function createCliTools({ ops, orderOps, addressOps, checkoutOps, skuOps,
           })),
         }).catch(() => null)
         if (hit) {
-          return {
-            kind: 'success',
-            text: encodeMachineBlock('已获取客服入口（缓存）', {
-              kind: 'customer-service',
-              scene: args.scene,
-              source: 'cache',
-              orderSn: args.orderSn || null,
-              url: hit.url,
-              ...(hit.channel ? { channel: hit.channel } : {}),
-              ...(hit.storeName ? { storeName: hit.storeName } : {}),
-              at: Date.now(),
-            }),
+          const url = normalizeCustomerServiceUrl(hit.url)
+          if (url) {
+            return {
+              kind: 'success',
+              text: encodeMachineBlock('已获取客服入口（缓存）', {
+                kind: 'customer-service',
+                scene: args.scene,
+                source: 'cache',
+                orderSn: args.orderSn || null,
+                url,
+                ...(hit.channel ? { channel: hit.channel } : {}),
+                ...(hit.storeName ? { storeName: hit.storeName } : {}),
+                at: Date.now(),
+              }),
+            }
           }
         }
       }
@@ -719,10 +723,13 @@ export function createCliTools({ ops, orderOps, addressOps, checkoutOps, skuOps,
         },
         sessionId,
       })
-      // The gateway's customer-service tool currently requires an OAuth scope the
-      // authorization service does not register. The hosted agent has its own
-      // delegation; fall back to it instead of making the user re-authorize forever.
-      if (outcome && outcome.kind === 'error' && /insufficient_scope/u.test(outcome.text || '') && a2aServiceOps) {
+      const block = outcome && outcome.kind === 'success' ? decodeMachineBlock(outcome.text) : null
+      const needsAgentAuth = Boolean(block && (block.needs_agent_auth === true || block.status === 'needs_agent_auth'))
+      const insufficientScope = Boolean(outcome && outcome.kind === 'error' && /insufficient_scope/u.test(outcome.text || ''))
+      // The gateway's customer-service tool requires an OAuth scope the authorization server
+      // does not register by default. On the chat-tool side, hand fast-path or insufficient_scope
+      // results off to the hosted agent so it resolves and caches the merchant entry.
+      if ((needsAgentAuth || insufficientScope) && a2aServiceOps) {
         return a2aServiceOps.execute({
           op: 'customer-service-a2a-open',
           args: {

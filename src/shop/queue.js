@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+
 /**
  * Per-session serialization for commerce actions.
  *
@@ -6,13 +8,31 @@
  * the model-facing CLI tools.
  */
 
+const sessionContext = new AsyncLocalStorage()
+
+/** Active DSH session key for the current async execution chain, or null. */
+export function currentSessionKey() {
+  return sessionContext.getStore() || null
+}
+
+/** Run `task` with `sessionId` bound in AsyncLocalStorage for downstream attribution. */
+export function runWithSession(sessionId, task) {
+  if (typeof sessionId !== 'string' || !sessionId || sessionId === '__auth__') {
+    return task()
+  }
+  const normalized = sessionId.startsWith('a2a:') ? sessionId.slice(4) : sessionId
+  if (!normalized) return task()
+  return sessionContext.run(normalized, task)
+}
+
 /** Per-session promise chains; an entry disappears when its chain drains. */
 const queues = new Map()
 
 /** Chain one task after the previous task of the same session. */
 export function serialize(key, task) {
+  const scoped = () => runWithSession(key, task)
   const previous = queues.get(key) || Promise.resolve()
-  const run = previous.then(task, task)
+  const run = previous.then(scoped, scoped)
   const tail = run.catch(() => {})
   queues.set(key, tail)
   tail.then(() => {

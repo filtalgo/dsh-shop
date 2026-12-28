@@ -1,7 +1,9 @@
 import { isControlError } from './control/errors.js'
 import { isAuthError } from './gateway/errors.js'
+import { normalizeCustomerServiceUrl } from './env-origin.js'
 import { encodeMachineBlock } from './shop/machine.js'
 import { serialize } from './shop/queue.js'
+import { customerServiceCacheKeys } from './shop/service-cache.js'
 import { SHOP_CARDS_MARKER } from './projection.js'
 import { buildRecommendationBody, enrichProducts } from './shop/discovery-presentation.js'
 
@@ -17,16 +19,80 @@ function clip(value, limit) {
 /**
  * The hosted agent's reply is Markdown that already embeds every product image. The cards
  * render those products, so the image syntax is dropped before the text travels to the
- * model inside the tool result.
+ * model inside the tool result. The trailing `参考资料` section is preserved without truncation
+ * so source URLs are never lost.
  */
 function cleanAnswer(text) {
   if (typeof text !== 'string') return ''
-  return text
+  const stripped = text
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
-    .slice(0, MAX_ANSWER_CHARS)
+  if (stripped.length <= MAX_ANSWER_CHARS) return stripped
+  const refMatch = /(?:^|\n)(#{0,4}\s*参考资料[\s\S]*)$/u.exec(stripped)
+  if (!refMatch) return stripped.slice(0, MAX_ANSWER_CHARS)
+  const refSection = refMatch[1].trim()
+  const body = stripped.slice(0, refMatch.index).trimEnd()
+  const bodyBudget = Math.max(0, MAX_ANSWER_CHARS - refSection.length - 2)
+  if (body.length <= bodyBudget) return `${body}\n\n${refSection}`.trim()
+  const clippedBody = bodyBudget > 0 ? `${body.slice(0, bodyBudget).trimEnd()}…` : ''
+  return clippedBody ? `${clippedBody}\n\n${refSection}` : refSection
+}
+
+function safeHttpsLink(value) {
+  if (typeof value !== 'string' || !value || value.length > 2048 || /[\u0000-\u0020\u007f]/.test(value)) return ''
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : ''
+  } catch {
+    return ''
+  }
+}
+
+function titleBigrams(value) {
+  const clean = String(value || '').replace(/[^\p{L}\p{N}]/gu, '')
+  const out = new Set()
+  for (let i = 0; i < clean.length - 1; i += 1) out.add(clean.slice(i, i + 2))
+  return out
+}
+
+function titlesMatch(a, b) {
+  const x = titleBigrams(a)
+  const y = titleBigrams(b)
+  const few = Math.min(x.size, y.size)
+  if (few === 0) return false
+  let overlap = 0
+  for (const key of x) if (y.has(key)) overlap += 1
+  return overlap / few >= 0.5
+}
+
+/** Extract `[n] [title](https://...)` reference links from the un-truncated raw answer. */
+export function extractAnswerReferenceLinks(answer) {
+  const links = new Map()
+  if (typeof answer !== 'string' || !answer) return links
+  const pattern = /^\s*\[(\d{1,2})\]\s*\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/gm
+  for (const match of answer.matchAll(pattern)) {
+    const url = safeHttpsLink(match[3])
+    if (url) links.set(Number(match[1]), { title: match[2].trim(), url })
+  }
+  return links
+}
+
+/** Backfill missing `analysisCard.citations[].url` using the un-truncated raw answer's link table. */
+export function backfillAnalysisCitations(analysisCard, rawAnswer) {
+  if (!analysisCard || typeof analysisCard !== 'object') return analysisCard || null
+  const citations = Array.isArray(analysisCard.citations) ? analysisCard.citations : null
+  if (!citations || !citations.length) return analysisCard
+  const links = extractAnswerReferenceLinks(rawAnswer)
+  if (!links.size) return analysisCard
+  const nextCitations = citations.map((citation) => {
+    if (!citation || typeof citation !== 'object' || citation.url) return citation
+    const candidate = links.get(Number(citation.index))
+    if (!candidate || !titlesMatch(candidate.title, citation.title)) return citation
+    return { ...citation, url: candidate.url }
+  })
+  return { ...analysisCard, citations: nextCitations }
 }
 
 function conversationKeyOf(exec) {
@@ -138,6 +204,7 @@ function cardsFrom(result, text) {
   const mode = discoveryMode(text, products, result)
   const ordered = mode === 'detail' ? detailFirst(products, result.answer) : products
   const body = mode === 'recommend' ? buildRecommendationBody(ordered, result.answer) : ''
+  const analysisCard = backfillAnalysisCitations(result.analysisCard || null, result.answer)
   return {
     status: result.status,
     mode,
@@ -146,7 +213,7 @@ function cardsFrom(result, text) {
     products: ordered,
     detailCard: result.detailCard || null,
     compareCard: result.compareCard || null,
-    analysisCard: result.analysisCard || null,
+    analysisCard,
     ordersCard: compactOrdersCard(result.ordersCard),
     authorization: result.authorization
       ? { url: result.authorization.url, expiresAt: result.authorization.expiresAt }
@@ -263,7 +330,35 @@ async function completeMemberAuthorization(memberAuth) {
   }
 }
 
-export function createShopTools({ client, memberAuth }) {
+export function createShopTools({ client, memberAuth, serviceCache = null }) {
+  async function cacheCustomerServiceFromResult(result) {
+    if (!serviceCache) return
+    const cs = result && result.customerService && typeof result.customerService === 'object'
+      ? result.customerService
+      : null
+    if (!cs || typeof cs.url !== 'string' || !cs.url.trim()) return
+    const url = normalizeCustomerServiceUrl(cs.url)
+    if (!url) return
+    const scene = (typeof cs.scene === 'string' && cs.scene.trim())
+      || (cs.afterSaleSn ? 'after_sale' : (cs.orderSn ? 'order' : ((cs.goodsId || cs.skuId) ? 'product' : 'general')))
+    const keys = customerServiceCacheKeys({
+      scene,
+      orderSn: cs.orderSn,
+      afterSaleSn: cs.afterSaleSn,
+      goodsId: cs.goodsId,
+      skuId: cs.skuId,
+      storeId: cs.storeId,
+    })
+    if (!keys.length) return
+    const storeName = typeof cs.storeName === 'string' ? cs.storeName.trim() : ''
+    for (const key of keys) {
+      await serviceCache.put(key, {
+        url,
+        channel: 'mobile_h5',
+        ...(storeName ? { storeName } : {}),
+      }).catch(() => null)
+    }
+  }
   const shopChat = {
     name: 'shop_chat',
     description:
@@ -337,6 +432,7 @@ export function createShopTools({ client, memberAuth }) {
       }
       try {
         const result = await client.send(conversationKey, args.text)
+        await cacheCustomerServiceFromResult(result)
         const cards = cardsFrom(result, args.text)
         return { ok: result.status === 'completed', status: result.status, message: render(chatMessage(result, cards), cards) }
       } catch (error) {
@@ -357,6 +453,7 @@ export function createShopTools({ client, memberAuth }) {
     async execute(_args, exec) {
       try {
         const result = await client.resume(conversationKeyOf(exec))
+        await cacheCustomerServiceFromResult(result)
         const cards = cardsFrom(result)
         return { ok: result.status === 'completed', status: result.status, message: render(chatMessage(result, cards), cards) }
       } catch (error) {
@@ -440,6 +537,7 @@ export function createShopTools({ client, memberAuth }) {
               }
             }
             if (outcome.resumed && outcome.result) {
+              await cacheCustomerServiceFromResult(outcome.result)
               return {
                 ok: true,
                 status: 'authorized',

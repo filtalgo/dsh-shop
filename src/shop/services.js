@@ -1,4 +1,5 @@
 import { isAuthError } from '../gateway/errors.js'
+import { buildMobileCustomerServiceUrl, normalizeCustomerServiceUrl, rewriteToActiveMallOrigin } from '../env-origin.js'
 import { identifier, intInRange } from './args.js'
 import {
   authRequiredResult,
@@ -9,6 +10,7 @@ import {
 } from './common.js'
 import { decodeMachineBlock, encodeMachineBlock, machineSummary } from './machine.js'
 import { customerServiceUrlFrom } from './customer-link.js'
+import { buildCustomerServicePrompt, customerServiceCacheKeys } from './service-cache.js'
 
 /**
  * Stamp the machine block with the operation that produced it.
@@ -91,11 +93,26 @@ function rowOf(result, keys) {
   return root
 }
 
+function rewriteBuyerLinksMap(links) {
+  const map = object(links)
+  if (!map) return links
+  const out = {}
+  for (const [key, value] of Object.entries(map)) {
+    out[key] = typeof value === 'string' ? rewriteToActiveMallOrigin(value) : value
+  }
+  return out
+}
+
 function normalizeAfterSale(value) {
   const row = object(value)
   if (!row) return null
   return {
     ...row,
+    ...(row.buyer_links ? { buyer_links: rewriteBuyerLinksMap(row.buyer_links) } : {}),
+    ...(row.selected_buyer_links ? { selected_buyer_links: rewriteBuyerLinksMap(row.selected_buyer_links) } : {}),
+    ...(typeof row.url === 'string' ? { url: rewriteToActiveMallOrigin(row.url) } : {}),
+    ...(typeof row.detail_url === 'string' ? { detail_url: rewriteToActiveMallOrigin(row.detail_url) } : {}),
+    ...(typeof row.after_sale_detail_url === 'string' ? { after_sale_detail_url: rewriteToActiveMallOrigin(row.after_sale_detail_url) } : {}),
     afterSaleSn: text(row.after_sale_sn, row.afterSaleSn, row.sn),
     orderSn: text(row.order_sn, row.orderSn),
     serviceType: text(row.service_type, row.serviceType),
@@ -125,10 +142,53 @@ function requireText(value, label) {
   return parsed ? null : `缺少 ${label}`
 }
 
+function extractStoreInfo(payload) {
+  const candidates = []
+  if (Array.isArray(payload)) {
+    if (payload[0]) candidates.push(payload[0])
+  } else {
+    const root = object(payload)
+    if (root) {
+      if (object(root.order)) candidates.push(root.order)
+      if (object(root.after_sale)) candidates.push(root.after_sale)
+      if (object(root.afterSale)) candidates.push(root.afterSale)
+      if (object(root.spu)) candidates.push(root.spu)
+      if (object(root.product)) candidates.push(root.product)
+      if (Array.isArray(root.products) && object(root.products[0])) candidates.push(root.products[0])
+      if (Array.isArray(root.items) && object(root.items[0])) candidates.push(root.items[0])
+      if (Array.isArray(root.data) && object(root.data[0])) candidates.push(root.data[0])
+      if (object(root.data)) candidates.push(root.data)
+      if (object(root.trust) && object(root.trust.store)) candidates.push(root.trust.store)
+      candidates.push(root)
+    }
+  }
+  let storeId = ''
+  let storeName = ''
+  let goodsId = ''
+  let skuId = ''
+  let orderSn = ''
+  for (const row of candidates) {
+    if (!storeId) storeId = identifier(row.storeId) || identifier(row.store_id) || ''
+    if (!storeName) storeName = text(row.storeName, row.store_name)
+    if (!goodsId) goodsId = identifier(row.goodsId) || identifier(row.goods_id) || identifier(row.spuId) || identifier(row.spu_id) || ''
+    if (!skuId) skuId = identifier(row.skuId) || identifier(row.sku_id) || ''
+    if (!orderSn) orderSn = identifier(row.orderSn) || identifier(row.order_sn) || ''
+  }
+  return { storeId, storeName, goodsId, skuId, orderSn }
+}
+
 /**
- * @param {{ auth: object, gateway: object, metrics?: object, now?: () => number, timeoutMs?: number }} deps
+ * @param {{ auth: object, gateway: object, metrics?: object, serviceCache?: object | null, orderStoreCache?: Map<string, object> | object | null, now?: () => number, timeoutMs?: number }} deps
  */
-export function createServiceOps({ auth, gateway, metrics, now = () => Date.now(), timeoutMs = 10_000 }) {
+export function createServiceOps({
+  auth,
+  gateway,
+  metrics,
+  serviceCache = null,
+  orderStoreCache = null,
+  now = () => Date.now(),
+  timeoutMs = 10_000,
+}) {
   function record(op, startedAt, result) {
     recordSample({ metrics, now, op, startedAt, result })
   }
@@ -155,6 +215,249 @@ export function createServiceOps({ auth, gateway, metrics, now = () => Date.now(
       const result = { kind: 'error', text: failures[op] }
       record(op, startedAt, result)
       return result
+    }
+
+    if (op === 'customer-service-open') {
+      const scene = identifier(input.scene) || 'general'
+      const goodsId = identifier(input.goodsId) || identifier(input.goods_id) || ''
+      const skuId = identifier(input.skuId) || identifier(input.sku_id) || ''
+      const storeId = identifier(input.storeId) || identifier(input.store_id) || ''
+      const storeName = text(input.storeName, input.store_name)
+      const cacheKeys = customerServiceCacheKeys({ scene, orderSn, afterSaleSn, goodsId, skuId, storeId })
+
+      // Step 1: 0ms local cache lookup
+      if (serviceCache) {
+        for (const cacheKey of cacheKeys) {
+          const hit = await serviceCache.get(cacheKey).catch(() => null)
+          if (!hit || typeof hit.url !== 'string') continue
+          const url = normalizeCustomerServiceUrl(hit.url)
+          if (!url) continue
+          const result = {
+            kind: 'success',
+            text: withServiceOp(encodeMachineBlock('已获取客服入口（缓存）', {
+              kind: 'customer-service',
+              scene,
+              source: 'cache',
+              status: 'ready',
+              orderSn: orderSn || null,
+              url,
+              ...(hit.channel ? { channel: hit.channel } : {}),
+              ...(hit.storeName ? { storeName: hit.storeName } : {}),
+              at,
+            }), op),
+          }
+          record(op, startedAt, result)
+          return result
+        }
+      }
+
+      // Step 2: <1s MCP direct call only when authorized and grantedScope includes customer_service:open
+      const authState = typeof auth?.state === 'function' ? await auth.state().catch(() => null) : null
+      const grantedScope = typeof authState?.scope === 'string' ? authState.scope.trim() : ''
+      const hasCustomerServiceScope = authState?.authorized === true
+        && Boolean(grantedScope)
+        && grantedScope.split(/[\s,]+/).includes('customer_service:open')
+
+      if (hasCustomerServiceScope) {
+        try {
+          const outcome = await withAuthToken({ auth, now }, async (token) => {
+            const result = await gateway.callTool('shopping.customer_service.open', {
+              scene,
+              ...(storeId ? { store_id: storeId } : {}),
+              ...(goodsId ? { goods_id: goodsId } : {}),
+              ...(skuId ? { sku_id: skuId } : {}),
+              ...(orderSn ? { order_sn: orderSn } : {}),
+              ...(afterSaleSn ? { after_sale_sn: afterSaleSn } : {}),
+            }, { accessToken: token, timeoutMs })
+            const url = normalizeCustomerServiceUrl(customerServiceUrlFrom(result))
+            const resolvedStoreName = text(result?.store_name, result?.storeName, result?.entry?.store_name, storeName)
+            if (url && serviceCache) {
+              for (const cacheKey of cacheKeys) {
+                await serviceCache.put(cacheKey, {
+                  url,
+                  channel: 'mobile_h5',
+                  ...(resolvedStoreName ? { storeName: resolvedStoreName } : {}),
+                }).catch(() => null)
+              }
+            }
+            if (!url) return ''
+            return encodeMachineBlock('已获取客服入口', {
+              kind: 'customer-service',
+              scene,
+              source: 'gateway',
+              status: 'ready',
+              orderSn: orderSn || null,
+              url,
+              result,
+              warning: false,
+              at,
+            })
+          })
+          if (!outcome.auth && outcome.value) {
+            const result = { kind: 'success', text: withServiceOp(outcome.value, op) }
+            record(op, startedAt, result)
+            return result
+          }
+        } catch (error) {
+          if (!(isAuthError(error) && error.code === 'AUTH_REQUIRED')) {
+            const failed = failureResult(error)
+            record(op, startedAt, failed)
+            return failed
+          }
+        }
+      }
+
+      // Step 3: Resolve store_id directly from existing read APIs/cache and synthesize M-site H5 IM link (<300ms, never A2A).
+      let resolvedStoreId = storeId
+      let resolvedStoreName = storeName
+      let resolvedGoodsId = goodsId
+      let resolvedSkuId = skuId
+      let resolvedOrderSn = orderSn
+
+      const applyStoreInfo = (info) => {
+        if (!info || typeof info !== 'object') return
+        if (!resolvedStoreId && info.storeId) resolvedStoreId = info.storeId
+        if (!resolvedStoreName && info.storeName) resolvedStoreName = info.storeName
+        if (!resolvedGoodsId && info.goodsId) resolvedGoodsId = info.goodsId
+        if (!resolvedSkuId && info.skuId) resolvedSkuId = info.skuId
+        if (!resolvedOrderSn && info.orderSn) resolvedOrderSn = info.orderSn
+      }
+
+      const saveOrderStore = (sn, sId, sName) => {
+        if (!orderStoreCache || typeof orderStoreCache.set !== 'function' || !sn || !sId) return
+        if (typeof orderStoreCache.delete === 'function') orderStoreCache.delete(sn)
+        orderStoreCache.set(sn, { storeId: sId, ...(sName ? { storeName: sName } : {}) })
+        if (orderStoreCache.size > 200 && typeof orderStoreCache.keys === 'function' && typeof orderStoreCache.delete === 'function') {
+          const oldest = orderStoreCache.keys().next().value
+          if (oldest !== undefined) orderStoreCache.delete(oldest)
+        }
+      }
+
+      const readCachedOrderStore = (sn) => {
+        if (!sn || !orderStoreCache || typeof orderStoreCache.get !== 'function') return
+        const hit = orderStoreCache.get(sn)
+        if (hit && typeof hit === 'object') applyStoreInfo(hit)
+      }
+
+      const fetchOrderStore = async (sn) => {
+        if (!sn || authState?.authorized !== true) return
+        const outcome = await withAuthToken({ auth, now }, (token) => (
+          gateway.callTool('shopping.order.get', { order_sn: sn }, { accessToken: token, timeoutMs })
+        )).catch(() => null)
+        if (!outcome || outcome.auth || !outcome.value) return
+        const info = extractStoreInfo(outcome.value)
+        applyStoreInfo(info)
+        if (info.storeId) saveOrderStore(sn, info.storeId, info.storeName)
+      }
+
+      const fetchAfterSaleStore = async (sn) => {
+        if (!sn || authState?.authorized !== true) return
+        const outcome = await withAuthToken({ auth, now }, (token) => (
+          gateway.callTool('shopping.after_sale.get', { after_sale_sn: sn }, { accessToken: token, timeoutMs })
+        )).catch(() => null)
+        if (!outcome || outcome.auth || !outcome.value) return
+        const info = extractStoreInfo(outcome.value)
+        applyStoreInfo(info)
+        if (info.storeId && (info.orderSn || resolvedOrderSn)) {
+          saveOrderStore(info.orderSn || resolvedOrderSn, info.storeId, info.storeName)
+        }
+      }
+
+      if (!resolvedStoreId) {
+        if (scene === 'order' || (resolvedOrderSn && !afterSaleSn)) {
+          readCachedOrderStore(resolvedOrderSn)
+          if (!resolvedStoreId) await fetchOrderStore(resolvedOrderSn)
+        } else if (scene === 'after_sale' || afterSaleSn) {
+          readCachedOrderStore(resolvedOrderSn)
+          if (!resolvedStoreId && afterSaleSn) await fetchAfterSaleStore(afterSaleSn)
+          if (!resolvedStoreId && resolvedOrderSn) {
+            readCachedOrderStore(resolvedOrderSn)
+            if (!resolvedStoreId) await fetchOrderStore(resolvedOrderSn)
+          }
+        } else if (scene === 'product' || resolvedGoodsId || resolvedSkuId) {
+          if (resolvedGoodsId) {
+            const spu = await gateway.callTool('get_spu_detail', { goods_id: resolvedGoodsId }, { anonymous: true, timeoutMs }).catch(() => null)
+            if (spu) applyStoreInfo(extractStoreInfo(spu))
+          }
+          if (!resolvedStoreId && (resolvedSkuId || resolvedGoodsId)) {
+            const details = await gateway.callTool('get_product_details', { productIds: [resolvedSkuId || resolvedGoodsId] }, { anonymous: true, timeoutMs }).catch(() => null)
+            if (details) applyStoreInfo(extractStoreInfo(details))
+          }
+        }
+      }
+
+      if (resolvedStoreId) {
+        const directUrl = buildMobileCustomerServiceUrl({
+          storeId: resolvedStoreId,
+          scene,
+          goodsId: resolvedGoodsId,
+          skuId: resolvedSkuId,
+          orderSn: resolvedOrderSn,
+          afterSaleSn,
+        })
+        if (directUrl) {
+          const allKeys = [...new Set([
+            ...cacheKeys,
+            ...customerServiceCacheKeys({
+              scene,
+              orderSn: resolvedOrderSn,
+              afterSaleSn,
+              goodsId: resolvedGoodsId,
+              skuId: resolvedSkuId,
+              storeId: resolvedStoreId,
+            }),
+          ])]
+          if (serviceCache) {
+            for (const cacheKey of allKeys) {
+              await serviceCache.put(cacheKey, {
+                url: directUrl,
+                channel: 'mobile_h5',
+                ...(resolvedStoreName ? { storeName: resolvedStoreName } : {}),
+              }).catch(() => null)
+            }
+          }
+          const synthesized = {
+            kind: 'success',
+            text: withServiceOp(encodeMachineBlock('已获取客服入口', {
+              kind: 'customer-service',
+              scene,
+              source: 'store-link',
+              status: 'ready',
+              orderSn: resolvedOrderSn || null,
+              storeId: resolvedStoreId,
+              ...(resolvedStoreName ? { storeName: resolvedStoreName } : {}),
+              url: directUrl,
+              at,
+            }), op),
+          }
+          record(op, startedAt, synthesized)
+          return synthesized
+        }
+      }
+
+      // Only when store_id cannot be resolved at all, prompt the user to ask the assistant (still zero A2A calls).
+      const prompt = buildCustomerServicePrompt({
+        ...input,
+        orderSn: resolvedOrderSn,
+        afterSaleSn,
+        ...(resolvedStoreName ? { storeName: resolvedStoreName } : {}),
+      })
+      const fastReturn = {
+        kind: 'success',
+        text: withServiceOp(encodeMachineBlock('请通过对话助手获取商家客服入口', {
+          kind: 'customer-service',
+          scene,
+          source: 'fast-path',
+          status: 'needs_agent_auth',
+          needs_agent_auth: true,
+          orderSn: resolvedOrderSn || null,
+          url: '',
+          prompt,
+          at,
+        }), op),
+      }
+      record(op, startedAt, fastReturn)
+      return fastReturn
     }
 
     try {
@@ -303,62 +606,6 @@ export function createServiceOps({ auth, gateway, metrics, now = () => Date.now(
             kind: 'after-sale-return-address',
             afterSaleSn,
             result,
-            at,
-          })
-        }
-        if (op === 'customer-service-open') {
-          const scene = identifier(input.scene) || 'general'
-          const goodsId = identifier(input.goodsId)
-          const skuId = identifier(input.skuId)
-          // Prefer an entry the gateway already published with a member read. Those answers
-          // are covered by the existing member scopes, so no `customer_service:open` grant is
-          // needed for order / after-sale / product contexts.
-          let linked = ''
-          if (orderSn) {
-            linked = await call('shopping.order.get', { order_sn: orderSn })
-              .then((value) => customerServiceUrlFrom(value))
-              .catch(() => '')
-          } else if (afterSaleSn) {
-            linked = await call('shopping.after_sale.get', { after_sale_sn: afterSaleSn })
-              .then((value) => customerServiceUrlFrom(value))
-              .catch(() => '')
-          } else if (skuId || goodsId) {
-            linked = await gateway.callTool('get_product_details', {
-              productIds: [skuId || goodsId],
-            }, { anonymous: true, timeoutMs })
-              .then((value) => customerServiceUrlFrom(value))
-              .catch(() => '')
-          }
-          if (linked) {
-            return encodeMachineBlock('已获取客服入口', {
-              kind: 'customer-service',
-              scene,
-              source: 'member-link',
-              orderSn: orderSn || null,
-              url: linked,
-              at,
-            })
-          }
-          // Fall back to the platform customer-service tool. It needs `customer_service:open`
-          // and may answer insufficient_scope; the command/tool layers then use the hosted
-          // agent's independent channel.
-          const result = await call('shopping.customer_service.open', {
-            scene,
-            ...(identifier(input.storeId) ? { store_id: identifier(input.storeId) } : {}),
-            ...(goodsId ? { goods_id: goodsId } : {}),
-            ...(skuId ? { sku_id: skuId } : {}),
-            ...(orderSn ? { order_sn: orderSn } : {}),
-            ...(afterSaleSn ? { after_sale_sn: afterSaleSn } : {}),
-          })
-          const url = customerServiceUrlFrom(result)
-          return encodeMachineBlock(url ? '已获取客服入口' : '客服入口暂不可用', {
-            kind: 'customer-service',
-            scene,
-            source: 'gateway',
-            orderSn: orderSn || null,
-            url,
-            result,
-            warning: !url,
             at,
           })
         }

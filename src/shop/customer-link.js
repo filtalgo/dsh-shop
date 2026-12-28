@@ -7,16 +7,18 @@
  *   `channels.pc_web.url` / `channels.mobile_h5.url`;
  * - `selected_buyer_links` on checkout/order answers.
  *
- * DSH runs in a desktop browser, so the PC entry is preferred; the mobile H5 entry is the
- * fallback when only that channel was published. Nothing here invents a URL: every value
- * must be an absolute https link without embedded credentials.
+ * DSH opens customer-service entries in the mobile H5 IM page, so the mobile H5 channel is
+ * preferred and PC buyer links are normalized to M-site H5. Nothing here invents a URL: every
+ * value must be an absolute https link without embedded credentials or port.
  */
+
+import { normalizeCustomerServiceUrl } from '../env-origin.js'
 
 const RELATIONS = ['customer_service', 'customerService', 'customer-service']
 const CONTAINERS = ['buyer_link_targets', 'buyer_links', 'selected_buyer_links']
 const DIRECT_KEYS = ['customer_service_url', 'customerServiceUrl']
-/** PC first: the plugin runs in the desktop host. */
-const CHANNEL_ORDER = ['pc_web', 'mobile_h5']
+/** Mobile H5 first: customer-service links are normalized to the M-site IM page. */
+const CHANNEL_ORDER = ['mobile_h5', 'pc_web']
 const MAX_DEPTH = 5
 
 function object(value) {
@@ -24,16 +26,7 @@ function object(value) {
 }
 
 function safeUrl(value) {
-  if (typeof value !== 'string') return ''
-  const raw = value.trim()
-  if (!raw || raw.length > 2048 || /[\u0000-\u0020\u007f]/u.test(raw)) return ''
-  try {
-    const url = new URL(raw)
-    if (url.protocol !== 'https:' || url.username || url.password) return ''
-    return url.toString()
-  } catch {
-    return ''
-  }
+  return normalizeCustomerServiceUrl(value)
 }
 
 /** Resolve one entry value: a URL string, `{url}`, or a channel map. */

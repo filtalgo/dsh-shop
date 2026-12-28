@@ -16,6 +16,7 @@ import {
   latestBlockBySchemas,
   latestDocument,
 } from './documents.js'
+import { getActiveMallOrigin, rewriteToActiveMallOrigin } from '../env-origin.js'
 
 const PRODUCT_KIND_PREFIX = SHOPPING_BLOCK_PREFIX
 const PRODUCT_LIST_SCHEMAS = new Set(['filtmall.products/v1', 'filtmall.products/v2'])
@@ -23,11 +24,13 @@ const PRODUCT_CARD_SCHEMAS = new Set(['filtmall.product-card/v1', 'filtmall.prod
 const PRODUCT_DETAIL_SCHEMAS = new Set(['filtmall.product-detail/v1'])
 const PRODUCT_COMPARE_SCHEMAS = new Set(['filtmall.product-compare/v1'])
 const PRODUCT_ANALYSIS_SCHEMAS = new Set(['filtmall.product-analysis/v1', 'filtmall.product-research/v1'])
-const PRODUCT_URL_BASE = 'https://m.filtalgo.com/pages/goods/product/detail'
+const PRODUCT_DETAIL_PATH = '/pages/goods/product/detail'
 const CURRENCY_SYMBOLS = { CNY: '¥', USD: '$', EUR: '€', GBP: '£' }
 const LINK_RELS = new Set(['payment', 'checkout', 'after_sale', 'cart'])
 const BUYER_HOSTS = {
   'buyer.filtalgo.com': 'm.filtalgo.com',
+  'pre-buyer.filtalgo.com': 'pre-m.filtalgo.com',
+  'dev-buyer.filtalgo.com': 'dev-m.filtalgo.com',
 }
 const BUYER_PATHS = {
   '/cart': '/pages/tabbar/cart',
@@ -156,14 +159,14 @@ export function toMobileUrl(href) {
     return null
   }
   const mapped = BUYER_HOSTS[url.hostname]
-  if (!mapped) return safe
+  if (!mapped) return rewriteToActiveMallOrigin(safe)
   if (url.pathname === '/payment/cashier') {
     const scenes = url.searchParams.getAll('paymentScene')
     const numbers = url.searchParams.getAll('orderSn')
     const fields = { TRADE: 'trade_sn', ORDER: 'order_sn', RECHARGE: 'recharge_sn' }
-    if (scenes.length !== 1 || !fields[scenes[0]] || numbers.length !== 1 || !numbers[0].trim()) return safe
+    if (scenes.length !== 1 || !fields[scenes[0]] || numbers.length !== 1 || !numbers[0].trim()) return rewriteToActiveMallOrigin(safe)
     for (const blocked of ['trade_sn', 'order_sn', 'recharge_sn', 'sn', 'orderType']) {
-      if (url.searchParams.has(blocked)) return safe
+      if (url.searchParams.has(blocked)) return rewriteToActiveMallOrigin(safe)
     }
     const next = new URL(`https://${mapped}/pages/mine/payment/payOrder`)
     for (const [key, value] of url.searchParams) {
@@ -172,15 +175,15 @@ export function toMobileUrl(href) {
     }
     next.searchParams.append(fields[scenes[0]], numbers[0])
     next.hash = url.hash
-    return next.toString()
+    return rewriteToActiveMallOrigin(next.toString())
   }
   if (BUYER_PATHS[url.pathname]) {
     const next = new URL(`https://${mapped}${BUYER_PATHS[url.pathname]}`)
     next.search = url.search
     next.hash = url.hash
-    return next.toString()
+    return rewriteToActiveMallOrigin(next.toString())
   }
-  return safe
+  return rewriteToActiveMallOrigin(safe)
 }
 
 const LINK_LABELS = {
@@ -203,7 +206,7 @@ export function normalizeLinks(links) {
 
 function productUrl(goodsId, skuId) {
   if (!goodsId) return null
-  const url = new URL(PRODUCT_URL_BASE)
+  const url = new URL(PRODUCT_DETAIL_PATH, getActiveMallOrigin())
   url.searchParams.set('goodsId', goodsId)
   if (skuId) url.searchParams.set('skuId', skuId)
   return url.toString()
@@ -289,12 +292,58 @@ export function normalizeCaveat(raw) {
   return cleaned || null
 }
 
+const COMPARISON_HOSTS_RE = /(^|\.)(jd|tmall|taobao|1688|douyin)\.com$/i
+
+/**
+ * Source link whitelist for price comparison quotes.
+ * Only https links on known ecommerce domains without credentials or port survive;
+ * tracking parameters are stripped so only numeric `id` / `skuId` remain.
+ */
+export function sanitizeComparisonSourceUrl(href) {
+  if (typeof href !== 'string' || !href || href.length > 2048 || /[\u0000-\u0020\u007f]/.test(href)) return null
+  let url
+  try {
+    url = new URL(href)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null
+  if (!COMPARISON_HOSTS_RE.test(url.hostname)) return null
+  const keep = ['id', 'skuId']
+    .filter((key) => /^\d+$/.test(url.searchParams.get(key) || ''))
+    .map((key) => `${key}=${url.searchParams.get(key)}`)
+  return `${url.origin}${url.pathname}${keep.length ? `?${keep.join('&')}` : ''}`
+}
+
+function finitePrice(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'string') {
+    const cleaned = value.trim().replace(/^[¥￥]\s*/, '')
+    if (/^\d+(?:\.\d{1,2})?$/.test(cleaned)) {
+      const parsed = Number(cleaned)
+      return Number.isFinite(parsed) ? parsed : null
+    }
+  }
+  return null
+}
+
 /**
  * Normalizes multi-platform price samples.
- * Red line: when `same_spec === false`, `savingAmount` and `savingRate` MUST be null.
+ * Red lines:
+ * - When `same_spec === false`, `savingAmount` and `savingRate` MUST be null (and dropped when `dropNonSameSpec`).
+ * - When `same_spec` is omitted, inherit `disclaimer` matching `/同款同规格/` if provided.
+ * - Quotes > `currentPrice * 5` are dropped as mismatched products.
+ * - Expired quotes (`valid_until <= now`) are marked `historical: true` with null saving.
+ * - Source links are restricted to the ecommerce domain whitelist with tracking params stripped.
  */
-export function normalizePriceSamples(raw) {
+export function normalizePriceSamples(raw, options = {}) {
   if (!Array.isArray(raw)) return []
+  const opts = options && typeof options === 'object' ? options : {}
+  const currentPrice = finitePrice(opts.currentPrice)
+  const hasDisclaimer = typeof opts.disclaimer === 'string'
+  const disclaimerSameSpec = hasDisclaimer && /同款同规格/.test(cleanText(opts.disclaimer))
+  const dropNonSameSpec = opts.dropNonSameSpec === true
+  const now = Number.isFinite(opts.now) ? opts.now : Date.now()
   const out = []
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue
@@ -302,34 +351,62 @@ export function normalizePriceSamples(raw) {
     const rawComp = item.comparison_price !== undefined && item.comparison_price !== null
       ? item.comparison_price
       : item.price
+    const compNum = finitePrice(rawComp)
     const comparisonPrice = formatMajor(rawComp)
-    if (!platformName || !comparisonPrice) continue
-    const sameSpec = item.same_spec !== false
+    if (!platformName || !comparisonPrice || compNum === null || compNum <= 0) continue
+    if (currentPrice !== null && currentPrice > 0 && compNum > currentPrice * 5) continue
+    const explicitMark = item.same_spec !== undefined ? item.same_spec : item.sameSpec
+    let sameSpec
+    if (item.same_spec === false || item.sameSpec === false) sameSpec = false
+    else if (explicitMark === true) sameSpec = true
+    else if (explicitMark === undefined || explicitMark === null) sameSpec = hasDisclaimer ? disclaimerSameSpec : true
+    else sameSpec = Boolean(explicitMark)
+    if (dropNonSameSpec && !sameSpec) continue
+    const validUntil = cleanText(item.valid_until || item.validUntil) || null
+    const historical = Boolean(validUntil) && !(Date.parse(validUntil) > now)
     const rawRate = typeof item.saving_rate === 'string'
       ? item.saving_rate.replace(/%\s*$/, '')
       : item.saving_rate
+    const canSave = sameSpec && !historical
+    const rawSaving = item.saving_amount !== undefined ? item.saving_amount : item.advantage_amount
     out.push({
       platformName,
       shopName: cleanText(item.shop_name) || null,
       comparisonPrice,
       sameSpec,
       extSpecText: cleanText(item.ext_spec_text) || null,
-      savingAmount: sameSpec ? formatMajor(item.saving_amount) : null,
-      savingRate: sameSpec ? formatNumber(rawRate) : null,
+      savingAmount: canSave ? formatMajor(rawSaving) : null,
+      savingRate: canSave ? formatNumber(rawRate) : null,
       comparedAt: cleanText(item.compared_at || item.collected_at) || null,
-      sourceUrl: sanitizeLink(item.source_url),
+      validUntil,
+      ...(historical ? { historical: true } : {}),
+      sourceUrl: sanitizeComparisonSourceUrl(item.source_url),
     })
     if (out.length >= 8) break
   }
   return out
 }
 
+/** Normalize a gateway `priceAdvantage` / `price_advantage` envelope with strict rc.11 rules. */
+export function normalizePriceAdvantageSamples(value, currentPrice, options = {}) {
+  const advantage = value && typeof value === 'object' && !Array.isArray(value) ? value : null
+  if (!advantage || (advantage.status && advantage.status !== 'available')) return []
+  return normalizePriceSamples(advantage.samples, {
+    ...options,
+    currentPrice: currentPrice !== undefined ? currentPrice : (advantage.current_landed_price ?? advantage.current_price),
+    disclaimer: typeof advantage.disclaimer === 'string' ? advantage.disclaimer : '',
+    dropNonSameSpec: true,
+  })
+}
+
 /**
  * Whitelisted store trust & service guarantee normalizer.
- * Red line: MUST accept both `brand_auths` and `brand_authorizations`.
+ * Red line: MUST accept both `brand_auths` and `brand_authorizations`, unwrap nested `raw.store`,
+ * read top-level `raw.shipping_promise` (object `{ title }` or string), and keep `brandId` when present.
  */
 export function normalizeTrust(raw) {
   if (!raw || typeof raw !== 'object') return null
+  const st = raw.store && typeof raw.store === 'object' && !Array.isArray(raw.store) ? raw.store : raw
   const rawAuths = Array.isArray(raw.brand_auths)
     ? raw.brand_auths
     : (Array.isArray(raw.brand_authorizations) ? raw.brand_authorizations : [])
@@ -342,9 +419,14 @@ export function normalizeTrust(raw) {
     }
     if (!entry || typeof entry !== 'object') continue
     const brandName = cleanText(entry.brand_name || entry.brandName)
+    const brandId = textId(entry.brand_id !== undefined ? entry.brand_id : entry.brandId)
     const status = cleanText(entry.status).toUpperCase() || 'APPROVED'
     if (brandName && ['APPROVED', 'PENDING', 'REJECTED'].includes(status)) {
-      brandAuths.push({ brandName, status })
+      brandAuths.push({
+        ...(brandId ? { brandId } : {}),
+        brandName,
+        status,
+      })
     }
   }
   const sgRaw = raw.service_guarantees && typeof raw.service_guarantees === 'object'
@@ -354,13 +436,20 @@ export function normalizeTrust(raw) {
   const returnStatus = ['SUPPORTED', 'NOT_APPLICABLE', 'UNKNOWN'].includes(rstat) ? rstat : 'UNKNOWN'
   const fins = cleanText(sgRaw.freight_insurance || raw.freight_insurance).toUpperCase()
   const freightInsurance = ['INCLUDED', 'NONE', 'UNKNOWN'].includes(fins) ? fins : 'UNKNOWN'
-  const storeName = cleanText(raw.store_name || raw.storeName) || null
-  const merchantName = cleanText(raw.merchant_name || raw.merchantName) || null
-  const licenseVerified = raw.license_verified === true
-  const businessLicenseMasked = cleanText(raw.license_number_masked || raw.business_license_masked) || null
+  const storeName = cleanText(st.name || st.store_name || st.storeName || raw.store_name || raw.storeName) || null
+  const merchantName = cleanText(st.merchant_name || st.merchantName || raw.merchant_name || raw.merchantName) || null
+  const licenseVerified = st.license_verified === true || raw.license_verified === true
+  const businessLicenseMasked = cleanText(
+    st.license_number_masked
+      || st.business_license_masked
+      || raw.license_number_masked
+      || raw.business_license_masked,
+  ) || null
   const returnPolicy = cleanText(sgRaw.return_policy || raw.return_policy) || null
   const shippingRule = cleanText(sgRaw.freight_responsibility || raw.shipping_rule) || null
-  const deliveryPromise = cleanText(sgRaw.shipping_promise || raw.delivery_promise) || null
+  const rawPromise = raw.shipping_promise !== undefined ? raw.shipping_promise : sgRaw.shipping_promise
+  const promiseTitle = rawPromise && typeof rawPromise === 'object' ? rawPromise.title : rawPromise
+  const deliveryPromise = cleanText(promiseTitle || raw.delivery_promise) || null
   if (
     !storeName && !merchantName && !licenseVerified && !businessLicenseMasked
     && !brandAuths.length && returnStatus === 'UNKNOWN' && !returnPolicy && !shippingRule && !deliveryPromise
@@ -395,22 +484,54 @@ export function normalizeBrandProfile(raw) {
   return { brandName, summary, qualifications, citationCount }
 }
 
-export function normalizeRegulatoryEvidence(raw) {
-  if (!Array.isArray(raw)) return []
+const OFFICIAL_EVIDENCE_HOST_RE = /(^|\.)(nmpa\.gov\.cn|samr\.gov\.cn|gov\.cn|filtalgo\.com)$/i
+
+function isWhitelistedEvidenceUrl(url) {
+  if (!url) return false
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password && !parsed.port && OFFICIAL_EVIDENCE_HOST_RE.test(parsed.hostname)
+  } catch {
+    return false
+  }
+}
+
+export function normalizeRegulatoryEvidence(raw, options = {}) {
+  const container = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null
+  const list = Array.isArray(raw)
+    ? raw
+    : (container
+        ? (Array.isArray(container.regulatory_evidence)
+            ? container.regulatory_evidence
+            : (Array.isArray(container.evidences)
+                ? container.evidences
+                : (Array.isArray(container.items) ? container.items : [])))
+        : [])
+  if (!list.length) return []
+  const topRecordNo = cleanText(
+    (container && (container.record_no || container.recordNo))
+      || (options && (options.recordNo || options.record_no))
+      || '',
+  ) || null
   const out = []
-  for (const item of raw) {
+  for (const item of list) {
     if (!item || typeof item !== 'object') continue
     const publisher = cleanText(item.publisher)
     const summary = cleanText(item.summary)
-    if (!publisher || !summary) continue
-    const rawType = cleanText(item.source_type).toUpperCase()
+    const publicUrl = sanitizeLink(item.public_url || item.publicUrl)
+    const hasOfficialUrl = isWhitelistedEvidenceUrl(publicUrl)
+    if ((!publisher || !summary) && !hasOfficialUrl) continue
+    const rawType = cleanText(item.source_type || item.sourceType).toUpperCase()
+    const itemRecordNo = cleanText(item.record_no || item.recordNo) || topRecordNo || null
+    const itemRecordId = cleanText(item.record_id || item.recordId) || itemRecordNo || null
     out.push({
       sourceType: rawType === 'BRAND_OFFICIAL' ? 'BRAND_OFFICIAL' : 'REGULATORY',
-      publisher,
-      recordId: cleanText(item.record_id) || null,
+      publisher: publisher || '官方监管公示',
+      recordNo: itemRecordNo,
+      recordId: itemRecordId,
       summary,
-      collectedAt: cleanText(item.collected_at) || '',
-      publicUrl: sanitizeLink(item.public_url),
+      collectedAt: cleanText(item.collected_at || item.collectedAt) || '',
+      publicUrl,
     })
     if (out.length >= 10) break
   }

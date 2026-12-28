@@ -1,3 +1,4 @@
+import { normalizeCustomerServiceUrl } from '../env-origin.js'
 import { AuthorizationLostError, ControlError } from './errors.js'
 import { createTransport } from './transport.js'
 import { createIdentity } from './identity.js'
@@ -82,18 +83,27 @@ function findCustomerService(documents) {
     const channels = entry.channels && typeof entry.channels === 'object' ? entry.channels : {}
     const channelUrl = (name) => {
       const item = channels[name]
-      if (!item || typeof item !== 'object' || typeof item.url !== 'string') return null
-      return sanitizeAuthorizationUrl(item.url)
+      if (!item || typeof item !== 'object' || typeof item.url !== 'string') return ''
+      return normalizeCustomerServiceUrl(item.url)
     }
-    const pc = channelUrl('pc_web')
     const mobile = channelUrl('mobile_h5')
-    const url = pc || mobile
+    const pc = channelUrl('pc_web')
+    const url = mobile || pc
     if (!url) continue
+    const isMobileUrl = (() => {
+      try {
+        const parsed = new URL(url)
+        return /^(pre-|dev-)?m\.filtalgo\.com$/i.test(parsed.hostname)
+          && parsed.pathname === '/pages/im/index'
+      } catch {
+        return false
+      }
+    })()
     const revision = Number.isInteger(document.revision) ? document.revision : 0
     if (best && revision < best.revision) continue
     best = {
       url,
-      channel: pc ? 'pc_web' : 'mobile_h5',
+      channel: (mobile || isMobileUrl) ? 'mobile_h5' : 'pc_web',
       storeName: cleanText(entry.store_name),
       storeId: cleanText(entry.store_id),
       orderSn: cleanText(entry.order_sn),
@@ -669,6 +679,8 @@ export function createControlClient({
    */
   async function finishOAuthAuthorization(conversationKey, pending, options = {}) {
     const deadline = now() + (options.timeoutMs ?? 15_000)
+    const maxPolls = Number.isInteger(options.maxPolls) && options.maxPolls > 0 ? options.maxPolls : Infinity
+    let polls = 0
     let current = pending
     for (;;) {
       if (current.expiresAt <= now()) {
@@ -686,6 +698,7 @@ export function createControlClient({
       }
 
       let poll = null
+      polls += 1
       try {
         poll = await pollOAuthOnce(current)
       } catch (error) {
@@ -723,6 +736,9 @@ export function createControlClient({
           pollAttempted: true,
           nextPollAt: now() + interval * 1000,
         })
+        if (polls >= maxPolls) {
+          return { status: 'pending', url: current.url, expiresAt: current.expiresAt }
+        }
         continue
       }
       if (poll.status === 'expired' || poll.status === 'denied') {

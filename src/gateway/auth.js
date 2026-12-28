@@ -1,4 +1,5 @@
 import { AuthError } from './errors.js'
+import { envPrefixOf, resolveBuyerOrigin, resolveMallOrigin } from '../env-origin.js'
 
 /** Scopes requested once; the AS grants the client's full allowed set regardless. */
 export const DEFAULT_SCOPES = Object.freeze([
@@ -19,13 +20,13 @@ const DEVICE_PATH = '/oauth2/device_authorization'
 const STATUS_PATH = '/oauth2/device/status'
 const TOKEN_PATH = '/oauth2/token'
 
-/** Browser page that completes a device code, per channel. */
-export function verificationUrlFor(userCode, channel = 'mobile_h5') {
+/** Browser page that completes a device code, per channel and environment origin. */
+export function verificationUrlFor(userCode, channel = 'mobile_h5', ...origins) {
   const code = encodeURIComponent(String(userCode || ''))
   if (!code) return ''
   return channel === 'pc_web'
-    ? `https://buyer.filtalgo.com/oauth/device?user_code=${code}`
-    : `https://m.filtalgo.com/pages/oauth/device?user_code=${code}`
+    ? `${resolveBuyerOrigin(...origins)}/oauth/device?user_code=${code}`
+    : `${resolveMallOrigin(...origins)}/pages/oauth/device?user_code=${code}`
 }
 
 /** Map one AS error code to the auth state the command layer knows how to render. */
@@ -77,7 +78,24 @@ export function createMemberAuth({
   const tokenUrl = new URL(TOKEN_PATH, authOrigin).toString()
   const deviceUrl = new URL(DEVICE_PATH, authOrigin).toString()
   const statusUrl = new URL(STATUS_PATH, authOrigin).toString()
+  const normalizedAuthOrigin = new URL(authOrigin).origin
+  const normalizedGatewayOrigin = new URL(gatewayOrigin).origin
+  const isNonProdEnv = Boolean(envPrefixOf(normalizedAuthOrigin, normalizedGatewayOrigin))
   const audience = resource || new URL('/gateway/mcp', gatewayOrigin).toString()
+
+  function matchesMemberEnv(record) {
+    if (!record || typeof record !== 'object') return false
+    if (record.clientId && record.clientId !== clientId) return false
+    if (record.authOrigin && record.authOrigin !== normalizedAuthOrigin) return false
+    if (record.gatewayOrigin && record.gatewayOrigin !== normalizedGatewayOrigin) return false
+    if (!record.authOrigin && isNonProdEnv) return false
+    return true
+  }
+
+  async function readScopedMember() {
+    const member = await memberStore.read()
+    return matchesMemberEnv(member) ? member : null
+  }
 
   let refreshing = null
 
@@ -150,6 +168,8 @@ export function createMemberAuth({
       scope: typeof payload.scope === 'string' ? payload.scope : (previous && previous.scope) || '',
       delegationId: typeof payload.delegation_id === 'string' ? payload.delegation_id : (previous && previous.delegationId) || '',
       clientId,
+      authOrigin: normalizedAuthOrigin,
+      gatewayOrigin: normalizedGatewayOrigin,
       updatedAt: now(),
     }
     await memberStore.write(member)
@@ -171,19 +191,34 @@ export function createMemberAuth({
     const pending = {
       deviceCode,
       userCode,
-      verificationUrl: verificationUrlFor(userCode),
+      verificationUrl: verificationUrlFor(userCode, 'mobile_h5', normalizedAuthOrigin, normalizedGatewayOrigin),
       expiresAt: now() + expiresIn * 1000,
       interval,
       clientId,
+      authOrigin: normalizedAuthOrigin,
+      gatewayOrigin: normalizedGatewayOrigin,
     }
     await deviceStore.write(pending)
     return pending
   }
 
-  /** Read the pending code without contacting the AS. */
+  /** Read the pending code without contacting the AS, guarding against stale cross-env URLs. */
   async function pending() {
     const value = await deviceStore.read()
-    return value && typeof value === 'object' ? value : null
+    if (!value || typeof value !== 'object') return null
+    if (
+      (value.authOrigin && value.authOrigin !== normalizedAuthOrigin)
+      || (value.gatewayOrigin && value.gatewayOrigin !== normalizedGatewayOrigin)
+      || (value.clientId && value.clientId !== clientId)
+    ) {
+      await deviceStore.clear()
+      return null
+    }
+    const derivedUrl = verificationUrlFor(value.userCode, 'mobile_h5', normalizedAuthOrigin, normalizedGatewayOrigin)
+    if (derivedUrl && value.verificationUrl !== derivedUrl) {
+      return { ...value, verificationUrl: derivedUrl }
+    }
+    return value
   }
 
   /** Poll once; an authorized code is exchanged for member tokens immediately. */
@@ -219,8 +254,24 @@ export function createMemberAuth({
       const interval = typeof payload.interval === 'number' && payload.interval >= 1
         ? payload.interval
         : current.interval
-      const next = { ...current, interval }
-      if (interval !== current.interval) await deviceStore.write(next)
+      const verificationUrl = verificationUrlFor(current.userCode, 'mobile_h5', normalizedAuthOrigin, normalizedGatewayOrigin)
+        || current.verificationUrl
+      const next = {
+        ...current,
+        interval,
+        verificationUrl,
+        authOrigin: normalizedAuthOrigin,
+        gatewayOrigin: normalizedGatewayOrigin,
+        clientId,
+      }
+      if (
+        interval !== current.interval
+        || verificationUrl !== current.verificationUrl
+        || current.authOrigin !== normalizedAuthOrigin
+        || current.gatewayOrigin !== normalizedGatewayOrigin
+      ) {
+        await deviceStore.write(next)
+      }
       return { status: 'pending', pending: next }
     }
     await deviceStore.clear()
@@ -229,7 +280,7 @@ export function createMemberAuth({
 
   /** Return a usable access token, refreshing when it is close to expiry. */
   async function accessToken() {
-    const member = await memberStore.read()
+    const member = await readScopedMember()
     if (!member || !member.accessToken || !member.refreshToken) {
       throw new AuthError('AUTH_REQUIRED', '需要先完成筛电商员授权')
     }
@@ -263,14 +314,14 @@ export function createMemberAuth({
 
   /** Mark the stored access token stale so the next call refreshes it once. */
   async function markExpired() {
-    const member = await memberStore.read()
+    const member = await readScopedMember()
     if (!member || !member.refreshToken) return
     await memberStore.write({ ...member, accessExpiresAt: 0 })
   }
 
   /** Sanitized state for diagnostics; never returns tokens. */
   async function state() {
-    const member = await memberStore.read()
+    const member = await readScopedMember()
     const current = await pending()
     return {
       authorized: Boolean(member && member.accessToken && member.refreshToken),

@@ -1,4 +1,5 @@
 import { isAuthError, isGatewayError } from '../gateway/errors.js'
+import { getActiveMallOrigin, resolveMallOrigin, rewriteToActiveMallOrigin } from '../env-origin.js'
 
 import { identifier, intInRange } from './args.js'
 import { timing } from './timing.js'
@@ -176,7 +177,7 @@ export function normalizeCheckout(result, { mode = 'preview' } = {}) {
       if (!value) return null
       try {
         const url = new URL(value)
-        return url.protocol === 'https:' ? url.toString() : null
+        return url.protocol === 'https:' ? rewriteToActiveMallOrigin(url.toString()) : null
       } catch {
         return null
       }
@@ -225,7 +226,10 @@ function paymentStatusOf(result) {
  *
  * @param {{ auth: object, gateway: object, metrics?: object, now?: () => number, timeoutMs?: number }} deps
  */
-export function createCheckoutOps({ auth, gateway, metrics, now = () => Date.now(), timeoutMs = 15_000 }) {
+export function createCheckoutOps({ auth, gateway, metrics, mallOrigin, now = () => Date.now(), timeoutMs = 15_000 }) {
+  const buyerBaseUrl = mallOrigin
+    ? resolveMallOrigin(mallOrigin)
+    : resolveMallOrigin(gateway?.endpoint, auth?.audience, getActiveMallOrigin())
   /** Every commerce write requires `context.idempotency_key`; one key per step. */
   function mutationKey(sessionId, step, rev) {
     return idempotencyKey({ sessionId, op: 'checkout', parts: [step], rev })
@@ -394,7 +398,7 @@ export function createCheckoutOps({ auth, gateway, metrics, now = () => Date.now
           const paid = await gateway.callTool('shopping.checkout.prepare_payment', {
             checkout_session_id: targetCheckout,
             handler_id: 'wallet',
-            buyer_base_url: 'https://m.filtalgo.com',
+            buyer_base_url: buyerBaseUrl,
             context: { idempotency_key: mutationKey(sessionId, 'submit', args.rev) },
           }, { accessToken: token, timeoutMs })
           const final = normalizeCheckout(paid, { mode: 'session' })
@@ -515,7 +519,7 @@ export function createCheckoutOps({ auth, gateway, metrics, now = () => Date.now
         const paid = await gateway.callTool('shopping.checkout.prepare_payment', {
           checkout_session_id: checkout.checkoutId,
           handler_id: 'wallet',
-          buyer_base_url: 'https://m.filtalgo.com',
+          buyer_base_url: buyerBaseUrl,
           context: { idempotency_key: keys.pay },
         }, { accessToken: token, timeoutMs })
         timing('checkout.gateway', { name: 'prepare_payment', ms: now() - payStartedAt })

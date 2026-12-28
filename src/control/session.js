@@ -15,7 +15,7 @@ export function createSessionManager({
   agentId,
   // Must match the client id the mall already knows: Control records it as the session's
   // `channel` and carries it through the device authorization as `source_platform`.
-  clientId = process.env.DSH_SHOP_CLIENT_ID || 'filtalgo-public-skill',
+  clientId = process.env.DSH_SHOP_CLIENT_ID || 'dsh',
   title = 'DSH 购物插件会话',
   now = () => Date.now(),
 }) {

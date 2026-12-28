@@ -7,9 +7,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/filtalgo/dsh-shop/releases"><img alt="Release" src="https://img.shields.io/badge/Release-v1.5.0-blue?logo=github"></a>
+  <a href="https://github.com/filtalgo/dsh-shop/releases"><img alt="Release" src="https://img.shields.io/badge/Release-v2.0.0-blue?logo=github"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-Apache--2.0-2EA44F?logo=apache"></a>
-  <a href="package.json"><img alt="DSH" src="https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.5-5B6BFF"></a>
+  <a href="package.json"><img alt="DSH" src="https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.3-5B6BFF"></a>
   <a href="https://github.com/filtalgo/dsh-shop"><img alt="Stars" src="https://img.shields.io/github/stars/filtalgo/dsh-shop?logo=github"></a>
 </p>
 
@@ -38,7 +38,7 @@ Every write (add to cart, edit address, submit order, request after-sales) confi
 
 ## Install
 
-Requires **DSH `>=0.2.2-rc.5 <0.3.0`**.
+Requires **DSH `>=0.3.0-rc.3`**.
 
 | Option | Command |
 | --- | --- |

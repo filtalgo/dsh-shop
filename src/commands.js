@@ -30,7 +30,7 @@ export const SHOP_USAGE = '/shop cart-get | cart-set --sku <id> --qty <1-99> '
   + '| order-pay --order <sn> [--checkout <id>] '
   + '| address-list | address-default --address <id> | address-delete --address <id> '
   + '| address-create --payload <encoded> | address-update --payload <encoded> | address-parse --payload <encoded> '
-  + '| sku-list --payload <encoded> | sku-detail --sku <id> '
+  + '| sku-list --payload <encoded> | sku-detail --sku <id> | spu-detail --goods <id> '
   + '| logistics-get --order <sn> | after-sale-list [--order <sn>] | after-sale-get --after-sale <sn> '
   + '| after-sale-create --payload <encoded> | after-sale-cancel --after-sale <sn> '
   + '| after-sale-return-logistics --payload <encoded> | after-sale-return-traces --after-sale <sn> '
@@ -200,43 +200,7 @@ export function createShopCommand({ auth, ops, orderOps, addressOps, checkoutOps
         } else if (isSkuOp(op) && skuOps) {
           result = await serialize(sessionId, () => skuOps.execute({ op, args, sessionId }))
         } else if (isServiceOp(op) && serviceOps) {
-          // A cached customer-service link skips the gateway attempt (which always needs a
-          // scope production does not register); a miss keeps the existing gateway-first path.
-          if (op === 'customer-service-open' && a2aServiceOps && typeof a2aServiceOps.cached === 'function') {
-            const hit = await a2aServiceOps.cached(args).catch(() => null)
-            if (hit) {
-              result = {
-                kind: 'success',
-                text: encodeMachineBlock('已获取客服入口（缓存）', {
-                  kind: 'customer-service',
-                  scene: typeof args.scene === 'string' && args.scene ? args.scene : 'general',
-                  source: 'cache',
-                  url: hit.url,
-                  ...(hit.channel ? { channel: hit.channel } : {}),
-                  ...(hit.storeName ? { storeName: hit.storeName } : {}),
-                  at: now(),
-                }),
-              }
-            }
-          }
-          if (!result) {
-            result = await serialize(sessionId, () => serviceOps.execute({ op, args, sessionId }))
-            // The platform customer-service tool needs an OAuth scope the authorization server
-            // has not registered. The hosted agent has its own delegation channel, so reuse it
-            // rather than making the user re-authorize forever.
-            if (
-              op === 'customer-service-open'
-              && result.kind === 'error'
-              && /insufficient_scope|business_authorization_required|authorization_required/u.test(result.text || '')
-              && a2aServiceOps
-            ) {
-              result = await serialize(sessionId, () => a2aServiceOps.execute({
-                op: 'customer-service-a2a-open',
-                args,
-                sessionId,
-              }))
-            }
-          }
+          result = await serialize(sessionId, () => serviceOps.execute({ op, args, sessionId }))
         } else if (isCartStockOp(op) && cartStockOps) {
           result = await serialize(sessionId, () => cartStockOps.execute({ op, args, sessionId }))
         } else if (isA2AServiceOp(op) && a2aServiceOps) {

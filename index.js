@@ -5,14 +5,17 @@
 // same `src/shop/*` operations as the `/shop` command. Secrets stay in ctx.credentials;
 // only derived card data leaves this file.
 
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { createAttributionProvider } from './src/attribution.js'
 import { createCliTools } from './src/cli-tools.js'
 import { createShopCommand } from './src/commands.js'
 import { createControlClient } from './src/control/index.js'
 import { createCredentialStore } from './src/credentials.js'
 import { createMemberAuth } from './src/gateway/auth.js'
 import { createGatewayClient } from './src/gateway/client.js'
+import { resolveMallOrigin, setActiveMallOrigin } from './src/env-origin.js'
 import { createMetricsStore } from './src/metrics.js'
 import { createShopCardsProjection } from './src/projection.js'
 import { createA2AAuthOps } from './src/shop/a2a-auth.js'
@@ -35,15 +38,39 @@ export const inject = ['tools', 'sessionProjections', 'credentials']
 const CONTROL_URL = process.env.DSH_SHOP_CONTROL_URL || 'https://platform.filtalgo.com'
 const AGENT_ID = process.env.DSH_SHOP_AGENT_ID || 'filtmall-shopping-dsh'
 
-/** Command-path defaults; every value can be overridden by plugin config or env. */
-const COMMAND_DEFAULTS = Object.freeze({
-  controlUrl: CONTROL_URL,
-  agentId: AGENT_ID,
-  gatewayUrl: process.env.DSH_SHOP_GATEWAY_URL || 'https://filtalgo.com',
-  authUrl: process.env.DSH_SHOP_AUTH_URL || 'https://service.filtalgo.com',
-  deviceClientId: process.env.DSH_SHOP_DEVICE_CLIENT_ID || 'cli_45967998b39d33fef027f496f95fe021',
-  sourcePlatform: 'dsh',
-})
+export const PACKAGE_VERSION = (() => {
+  try {
+    const parsed = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+    return typeof parsed?.version === 'string' && parsed.version.trim() ? parsed.version.trim() : '0.0.0'
+  } catch {
+    return '0.0.0'
+  }
+})()
+
+/** Live defaults from env; re-read on each call so runtime env changes apply immediately. */
+function defaultCommandSettings() {
+  return {
+    controlUrl: process.env.DSH_SHOP_CONTROL_URL || 'https://platform.filtalgo.com',
+    agentId: process.env.DSH_SHOP_AGENT_ID || 'filtmall-shopping-dsh',
+    gatewayUrl: process.env.DSH_SHOP_GATEWAY_URL || 'https://filtalgo.com',
+    authUrl: process.env.DSH_SHOP_AUTH_URL || 'https://service.filtalgo.com',
+    deviceClientId: process.env.DSH_SHOP_DEVICE_CLIENT_ID || 'cli_45967998b39d33fef027f496f95fe021',
+    sourcePlatform: 'dsh',
+  }
+}
+
+const URL_SETTING_KEYS = new Set(['controlUrl', 'gatewayUrl', 'authUrl'])
+
+function definedEntries(config, { skipEmptyUrls = false } = {}) {
+  if (!config || typeof config !== 'object') return {}
+  const out = {}
+  for (const [key, value] of Object.entries(config)) {
+    if (value === undefined) continue
+    if (skipEmptyUrls && URL_SETTING_KEYS.has(key) && typeof value === 'string' && !value.trim()) continue
+    out[key] = value
+  }
+  return out
+}
 
 /** `false`/`0`/`off` in the environment disable the CLI channel. */
 function envDisabled(value) {
@@ -52,15 +79,48 @@ function envDisabled(value) {
 
 /** Merge plugin config, environment, and defaults into one settings object. */
 export function resolveCommandSettings(config = {}) {
-  const value = config && typeof config === 'object' ? config : {}
+  const value = definedEntries(config)
   const enabled = value.commandsEnabled === undefined
     ? !envDisabled(process.env.DSH_SHOP_COMMANDS)
     : Boolean(value.commandsEnabled)
   return {
-    ...COMMAND_DEFAULTS,
+    ...defaultCommandSettings(),
     ...value,
     commandsEnabled: enabled,
   }
+}
+
+let activeSettings = null
+let activeAttributionProvider = null
+let activeMemberAuth = null
+
+/** Active attribution provider shared between host commerce tools and preset tools. */
+export function getActiveAttributionProvider() {
+  return activeAttributionProvider
+}
+
+/** Active member auth handle shared so `shop_search` can attach tokens when logged in. */
+export function getActiveMemberAuth() {
+  return activeMemberAuth
+}
+
+/**
+ * Effective settings shared across the host plugin and preset-scoped tools:
+ * defaults / env < main plugin `dsh-shop` config < explicit `override` config.
+ */
+export function getActiveCommandSettings(override = {}) {
+  const base = resolveCommandSettings()
+  const active = activeSettings ? definedEntries(activeSettings, { skipEmptyUrls: true }) : {}
+  const extra = definedEntries(override, { skipEmptyUrls: true })
+  const merged = {
+    ...base,
+    ...active,
+    ...extra,
+  }
+  merged.commandsEnabled = extra.commandsEnabled !== undefined
+    ? Boolean(extra.commandsEnabled)
+    : (active.commandsEnabled !== undefined ? Boolean(active.commandsEnabled) : base.commandsEnabled)
+  return merged
 }
 
 function log(ctx, message) {
@@ -73,7 +133,27 @@ function log(ctx, message) {
 
 export async function apply(ctx, config) {
   const settings = resolveCommandSettings(config)
+  activeSettings = settings
+  const mallOrigin = setActiveMallOrigin(settings.authUrl, settings.gatewayUrl, settings.controlUrl)
   const stateStore = createFileStore()
+  const controlCredentialStore = createCredentialStore(ctx)
+  const attributionProvider = createAttributionProvider({
+    stateStore,
+    credentialStore: controlCredentialStore,
+    origin: settings.controlUrl || CONTROL_URL,
+    agentId: settings.agentId || AGENT_ID,
+  })
+  activeAttributionProvider = attributionProvider
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => () => {
+      if (activeSettings === settings) {
+        activeSettings = null
+        activeAttributionProvider = null
+        activeMemberAuth = null
+        setActiveMallOrigin('')
+      }
+    })
+  }
   // Customer-service URLs are expensive to resolve (A2A round trip), so they live in their
   // own file: a cache write can never corrupt the conversation → Control session mapping.
   const serviceCache = createServiceCache({ store: createFileStore({ file: path.join(resolveDataDir(), 'service-cache.json') }) })
@@ -82,7 +162,7 @@ export async function apply(ctx, config) {
   const client = createControlClient({
     origin: settings.controlUrl || CONTROL_URL,
     agentId: settings.agentId || AGENT_ID,
-    credentialStore: createCredentialStore(ctx),
+    credentialStore: controlCredentialStore,
     stateStore,
     // V3 OAuth grants are bound to the guest principal, so they outlive one conversation.
     grantStore: createCredentialStore(ctx, { id: 'a2a-grant' }),
@@ -115,18 +195,24 @@ export async function apply(ctx, config) {
       memberStore: createCredentialStore(ctx, { id: 'member' }),
       deviceStore: createCredentialStore(ctx, { id: 'device' }),
     })
-    const gateway = createGatewayClient({ origin: settings.gatewayUrl })
+    activeMemberAuth = memberAuth
+    const gateway = createGatewayClient({
+      origin: settings.gatewayUrl,
+      clientVersion: PACKAGE_VERSION,
+      getAttributionContext: attributionProvider,
+    })
     const metrics = createMetricsStore()
+    const orderStoreCache = new Map()
     commerce = {
       auth: memberAuth,
       a2aServiceOps,
       ops: createShopOps({ auth: memberAuth, gateway, metrics }),
-      orderOps: createOrderOps({ auth: memberAuth, gateway, metrics }),
+      orderOps: createOrderOps({ auth: memberAuth, gateway, metrics, mallOrigin, orderStoreCache }),
       addressOps: createAddressOps({ auth: memberAuth, gateway, metrics }),
-      checkoutOps: createCheckoutOps({ auth: memberAuth, gateway, metrics }),
+      checkoutOps: createCheckoutOps({ auth: memberAuth, gateway, metrics, mallOrigin }),
       skuOps: createSkuOps({ gateway, metrics }),
       cartStockOps: createCartStockOps({ auth: memberAuth, gateway, metrics }),
-      serviceOps: createServiceOps({ auth: memberAuth, gateway, metrics }),
+      serviceOps: createServiceOps({ auth: memberAuth, gateway, metrics, serviceCache, orderStoreCache }),
       interaction,
       logger: ctx.logger,
     }
@@ -134,7 +220,7 @@ export async function apply(ctx, config) {
 
   await ctx.sessionProjections.register(createShopCardsProjection({ commandsEnabled: settings.commandsEnabled }))
   const tools = [
-    ...createShopTools({ client, memberAuth }),
+    ...createShopTools({ client, memberAuth, serviceCache }),
     ...(commerce ? createCliTools(commerce) : []),
   ]
   for (const tool of tools) {
@@ -156,10 +242,11 @@ export async function apply(ctx, config) {
         name: 'filtmall-shopping',
         order: 120,
         text: [
-          '本会话已启用筛电商城（右侧栏 + shop_* 工具）。',
+          '若当前会话已提供 shop_search / shop_inspect / shop_publish_recommendations（筛电模式），请优先遵循筛电模式的结构化工具流程，不要用 shop_chat 代替 shop_search 找商品；商品卡、分析卡与对比卡直接显示在对话内。',
+          '仅当当前会话未提供 shop_search（普通会话）时，本会话启用筛电商城（shop_* 工具），按以下规则执行：',
           '任何涉及具体商品的提问——推荐、挑选、比较、成分/参数、价格、库存——都必须先调用 shop_chat 获取实时数据；',
           '不要凭记忆或历史轮次直接给出商品清单、价格或链接。',
-          '侧栏商品卡、详情页与对比由工具返回的数据驱动；没有调用工具时侧栏不会更新。',
+          '商品卡、详情页与对比由工具返回的数据驱动并直接呈现在对话内；没有调用工具时界面卡片不会更新。',
           '首轮宽泛选品（例如「我想看看面膜」「随便看看洗面奶」）：必须先调用 shop_chat 并直接给出推荐，',
           '只要该品类在售有货商品不少于 2 款，就先推荐最多 3 款（附规格、价格等关键信息），再用一句话收窄需求；',
           '不要先追问功效、肤质、预算等偏好，也不要等用户补充后再推荐。',

@@ -1,4 +1,5 @@
 import { isAuthError } from '../gateway/errors.js'
+import { getActiveMallOrigin, resolveMallOrigin, rewriteToActiveMallOrigin } from '../env-origin.js'
 import { identifier, intInRange } from './args.js'
 import {
   authRequiredResult,
@@ -146,6 +147,11 @@ export function normalizeOrder(value) {
     detail: text(order.consigneeDetail, order.addressDetail, order.receiverAddress),
   }
   const hasAddress = Boolean(address.name || address.mobile || address.regionPath || address.detail)
+  const activeMallOrigin = getActiveMallOrigin()
+  const rawOrderDetailUrl = rewriteToActiveMallOrigin(https(
+    order.buyer_links && order.buyer_links.order_detail,
+    targetUrl(order.buyer_link_targets, 'order_detail'),
+  ))
   const normalized = {
     orderSn,
     rawStatus,
@@ -153,20 +159,20 @@ export function normalizeOrder(value) {
     createdAt: text(order.createTime, order.create_time, order.createdAt),
     amount: formatOrderAmount(order.flowPrice ?? order.amount ?? order.payAmount ?? order.pay_amount),
     items: normalizedItems,
-    paymentUrl: https(
+    paymentUrl: rewriteToActiveMallOrigin(https(
       order.payment_url,
       order.buyer_links && order.buyer_links.payment,
       (order.selected_buyer_links && order.selected_buyer_links.payment) || '',
       targetUrl(order.buyer_link_targets, 'payment'),
-    ),
-    orderListUrl: https(
+    )),
+    orderListUrl: rewriteToActiveMallOrigin(https(
       order.buyer_links && order.buyer_links.order_list,
       targetUrl(order.buyer_link_targets, 'order_list'),
-    ),
-    orderDetailUrl: https(
-      order.buyer_links && order.buyer_links.order_detail,
-      targetUrl(order.buyer_link_targets, 'order_detail'),
-    ),
+    )),
+    orderDetailUrl: rawOrderDetailUrl
+      || (orderSn && activeMallOrigin !== 'https://m.filtalgo.com'
+        ? `${activeMallOrigin}/pages/mine/order/detail?sn=${encodeURIComponent(orderSn)}`
+        : ''),
   }
   if (hasAddress) normalized.address = address
   const payTime = text(order.payTime, order.pay_time, order.paymentTime)
@@ -184,6 +190,10 @@ export function normalizeOrder(value) {
   if (logisticsNo) normalized.logisticsNo = logisticsNo
   const logisticsName = text(order.logisticsName, order.logistics_name, order.logisticsCompany)
   if (logisticsName) normalized.logisticsName = logisticsName
+  const storeId = text(order.storeId, order.store_id)
+  if (storeId) normalized.storeId = storeId
+  const storeName = text(order.storeName, order.store_name)
+  if (storeName) normalized.storeName = storeName
   // The same result often carries the store-owned customer-service entry; keeping it on the
   // order lets the order page open the official page without a second gateway call.
   const customerServiceUrl = customerServiceUrlFrom(order)
@@ -233,9 +243,26 @@ export function mergeOrders(lists) {
 /**
  * Order operations against the shopping gateway.
  *
- * @param {{ auth: object, gateway: object, metrics?: object, now?: () => number, timeoutMs?: number }} deps
+ * @param {{ auth: object, gateway: object, metrics?: object, mallOrigin?: string, orderStoreCache?: Map<string, object> | object | null, now?: () => number, timeoutMs?: number }} deps
  */
-export function createOrderOps({ auth, gateway, metrics, now = () => Date.now(), timeoutMs = 8_000 }) {
+export function createOrderOps({ auth, gateway, metrics, mallOrigin, orderStoreCache = null, now = () => Date.now(), timeoutMs = 8_000 }) {
+  const buyerBaseUrl = mallOrigin
+    ? resolveMallOrigin(mallOrigin)
+    : resolveMallOrigin(gateway?.endpoint, auth?.audience, getActiveMallOrigin())
+  const ORDER_STORE_CACHE_MAX = 200
+  function rememberOrderStore(order) {
+    if (!orderStoreCache || typeof orderStoreCache.set !== 'function') return
+    if (!order || !order.orderSn || !order.storeId) return
+    if (typeof orderStoreCache.delete === 'function') orderStoreCache.delete(order.orderSn)
+    orderStoreCache.set(order.orderSn, {
+      storeId: order.storeId,
+      ...(order.storeName ? { storeName: order.storeName } : {}),
+    })
+    if (orderStoreCache.size > ORDER_STORE_CACHE_MAX && typeof orderStoreCache.keys === 'function' && typeof orderStoreCache.delete === 'function') {
+      const oldest = orderStoreCache.keys().next().value
+      if (oldest !== undefined) orderStoreCache.delete(oldest)
+    }
+  }
   function record(op, startedAt, result) {
     recordSample({ metrics, now, op, startedAt, result })
   }
@@ -279,7 +306,7 @@ export function createOrderOps({ auth, gateway, metrics, now = () => Date.now(),
   const action = raw.payment_action || {}
   const url = [raw.payment_url, links.payment, action.payment_url, action.url]
     .find((item) => typeof item === 'string' && /^https:\/\//u.test(item))
-  return url || null
+  return url ? rewriteToActiveMallOrigin(url, buyerBaseUrl) : null
 }
 
 function checkoutIdOf(value) {
@@ -326,6 +353,7 @@ function checkoutIdOf(value) {
           const value = await gateway.callTool('shopping.order.get', { order_sn: orderSn }, { accessToken: token, timeoutMs })
           // The gateway may wrap the order (`{order:{…}}`) or return it directly.
           const order = normalizeOrder(value && value.order) || normalizeOrder(value)
+          if (order) rememberOrderStore(order)
           return encodeMachineBlock(`已读取订单 ${orderSn}`, { kind: 'order-detail', order: order || null, at })
         }
         if (op === 'order-pay') {
@@ -336,7 +364,7 @@ function checkoutIdOf(value) {
             const paid = await gateway.callTool('shopping.checkout.prepare_payment', {
               checkout_session_id: knownCheckout,
               handler_id: 'wallet',
-              buyer_base_url: 'https://m.filtalgo.com',
+              buyer_base_url: buyerBaseUrl,
               context: { idempotency_key: keys.payCheckout },
             }, { accessToken: token, timeoutMs })
             const prepared = paymentUrlOf(paid) || paymentUrlOf((paid && paid.payment_action) || {})
@@ -353,7 +381,7 @@ function checkoutIdOf(value) {
             const paid = await gateway.callTool('shopping.checkout.prepare_payment', {
               checkout_session_id: checkoutId,
               handler_id: 'wallet',
-              buyer_base_url: 'https://m.filtalgo.com',
+              buyer_base_url: buyerBaseUrl,
               context: { idempotency_key: keys.pay },
             }, { accessToken: token, timeoutMs })
             const prepared = paymentUrlOf(paid) || paymentUrlOf((paid && paid.payment_action) || {})
@@ -385,6 +413,7 @@ function checkoutIdOf(value) {
           })
         }
         const listed = await listOrders(token, group, page)
+        for (const order of listed.orders) rememberOrderStore(order)
         const summary = listed.orders.length
           ? `已加载 ${listed.orders.length} 笔订单`
           : '没有符合条件的订单'

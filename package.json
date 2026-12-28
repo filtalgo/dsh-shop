@@ -1,7 +1,7 @@
 {
   "name": "@filtmall/dsh-shop",
-  "version": "1.5.0",
-  "description": "Filtmall shopping inside DSH: one persistent right-sidebar page with internal product, cart, address, checkout, order and service views, plus conversation cards.",
+  "version": "2.0.0",
+  "description": "Filtmall shopping inside DSH: dedicated Filtmall shopping mode with in-conversation product cards, analysis, comparison, and single-sheet cart/checkout/order drawer.",
   "license": "Apache-2.0",
   "author": "筛选算法（北京）科技有限公司 (Filtering Algorithm (Beijing) Technology Co., Ltd.)",
   "homepage": "https://www.filtalgo.com/",
@@ -17,12 +17,13 @@
     "access": "public"
   },
   "engines": {
-    "dsh": ">=0.2.2-rc.5 <0.3.0"
+    "dsh": ">=0.3.0-rc.3"
   },
   "type": "module",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
+    "./preset-tools": "./src/preset-tools.js",
     "./icon": "./icon.png",
     "./locale/*.json": "./locale/*.json"
   },
@@ -46,7 +47,7 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-ui-chat",
-        "@deepseek-ai/dsh-client-ui-sidebar-right"
+        "@deepseek-ai/dsh-client-ui-conversation"
       ]
     }
   },

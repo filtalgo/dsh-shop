@@ -5,13 +5,159 @@ import { encodeMachineBlock } from './machine.js'
 import {
   normalizeBrandProfile,
   normalizeDetailReviews,
+  normalizePriceAdvantageSamples,
   normalizePriceSamples,
   normalizeRegulatoryEvidence,
   normalizeTrust,
 } from '../control/normalize.js'
 
 /** Read-only product/SKU lookups. These gateway tools are public; no member token is needed. */
-const OPS = ['sku-list', 'sku-detail']
+const OPS = ['sku-list', 'sku-detail', 'spu-detail']
+
+/** Seven shipping scope states defined by `get_spu_detail` upstream contract. */
+export const SHIPPING_SCOPE_META = Object.freeze({
+  VIRTUAL_NO_SHIPPING: { label: '虚拟商品免物流', free: true },
+  DEFAULT_FREE: { label: '包邮', free: true },
+  NATIONWIDE_FREE: { label: '包邮', free: true },
+  AREA_LIMITED_FREE: { label: '指定地区包邮，其余以结算为准', free: false },
+  CHARGED: { label: '运费以结算为准', free: false },
+  NOT_SUPPORTED: { label: '暂不支持配送', free: false },
+  UNKNOWN: { label: '运费以结算为准', free: null },
+})
+
+const VALID_SHIPPING_SCOPES = new Set(Object.keys(SHIPPING_SCOPE_META))
+const SYSTEM_DEFAULT_REVIEW_RE = /^(?:系统默认好评|默认好评|此用户没有填写评价|该用户没有填写评价|用户未填写评价)[。！!.、\s]*$/u
+const FEEDBACK_AMOUNT_RE = /\d+(?:\.\d+)?\s*(?:kg|g|ml|l|克|千克|毫升|升)(?![a-z])/i
+
+function bareName(value) {
+  return text(value).slice(0, 200).toLowerCase().replace(/[\s\-_/·，,。.、（）()【】[\]]/g, '')
+}
+
+function metricUnit(value) {
+  return bareName(value)
+    .replace(/千克|公斤/g, 'kg')
+    .replace(/毫升/g, 'ml')
+    .replace(/克/g, 'g')
+    .replace(/升/g, 'l')
+}
+
+function specAmount(value) {
+  const hit = FEEDBACK_AMOUNT_RE.exec(text(value))
+  return hit ? metricUnit(hit[0]) : ''
+}
+
+/**
+ * Strip trailing spec words and net weight suffixes so `product_feedback_get` matches
+ * the product family name recorded in feedback rows.
+ */
+export function plainTitle(title, specs = {}) {
+  const full = text(title)
+  if (!full) return ''
+  const specValues = Object.values(object(specs) || {})
+    .map((value) => text(value))
+    .filter((value) => value && value !== '默认')
+  let stripped = full
+  for (const suffix of [specValues.join(' '), ...specValues]) {
+    if (suffix && stripped.endsWith(suffix)) {
+      stripped = stripped.slice(0, -suffix.length).trim()
+    }
+  }
+  return stripped
+    .replace(/\s*\d+(?:\.\d+)?\s*(?:kg|g|ml|克|毫升)(?:\s*[/*×][^\s]*)?$/i, '')
+    .trim() || full
+}
+
+/**
+ * Detect discomfort feedback (stinging, redness, allergy, etc.), excluding negated claims
+ * such as "没有刺痛" or "无过敏".
+ */
+export function uneasy(value) {
+  const content = text(value)
+  if (!content) return false
+  const cleaned = content.replace(/(没有?|不会?|无|未)[^，。；！\n]{0,16}/g, '')
+  return /刺痛|刺激|疼|泛红|发红|红肿|爆痘|长痘|闷痘|过敏|起疹|发痒/.test(cleaned)
+}
+
+function safeImageList(value, limit = 40) {
+  if (!Array.isArray(value)) return []
+  const seen = new Set()
+  const out = []
+  for (const item of value) {
+    const url = safeImage(item)
+    if (url && !seen.has(url)) {
+      seen.add(url)
+      out.push(url)
+      if (out.length >= limit) break
+    }
+  }
+  return out
+}
+
+function scalarSpecs(value) {
+  const raw = object(value)
+  if (!raw) return {}
+  const out = {}
+  for (const [key, entry] of Object.entries(raw)) {
+    if (key === 'images') continue
+    if (typeof entry === 'string' && entry.trim()) out[key] = entry.trim()
+    else if (typeof entry === 'number' && Number.isFinite(entry)) out[key] = String(entry)
+    else if (typeof entry === 'boolean') out[key] = String(entry)
+  }
+  return out
+}
+
+/**
+ * Normalize upstream `get_spu_detail` payload (see `protocol-adapter` TDD).
+ * Keeps out-of-stock SKUs (`quantity === 0`), scalar `specs`, single `image`,
+ * numeric `price` in yuan, and 7-state `shippingScope`.
+ */
+export function normalizeSpuDetail(raw) {
+  const source = object(raw)
+  if (!source) return null
+  const scopeRaw = text(source.shipping_scope, source.shippingScope).toUpperCase()
+  const shippingScope = VALID_SHIPPING_SCOPES.has(scopeRaw) ? scopeRaw : 'UNKNOWN'
+  const freeShipping = typeof source.free_shipping === 'boolean'
+    ? source.free_shipping
+    : (typeof source.freeShipping === 'boolean' ? source.freeShipping : null)
+  const rawSkus = Array.isArray(source.skus) ? source.skus : []
+  const skus = []
+  for (const entry of rawSkus) {
+    const item = object(entry)
+    if (!item) continue
+    const skuId = text(item.sku_id, item.skuId, item.id)
+    if (!skuId) continue
+    const rawPrice = item.price
+    const price = typeof rawPrice === 'number' && Number.isFinite(rawPrice)
+      ? rawPrice
+      : (typeof rawPrice === 'string' && rawPrice.trim() && Number.isFinite(Number(rawPrice)) ? Number(rawPrice) : null)
+    const rawQty = item.quantity !== undefined ? item.quantity : item.stock
+    const qtyNum = numberValue(rawQty)
+    const quantity = qtyNum === null ? null : Math.max(0, Math.trunc(qtyNum))
+    skus.push({
+      skuId,
+      goodsName: text(item.goods_name, item.goodsName, item.title),
+      price,
+      quantity,
+      specs: scalarSpecs(item.specs),
+      image: safeImage(item.image),
+    })
+  }
+  const goodsId = text(source.goods_id, source.goodsId)
+  if (!goodsId && !skus.length) return null
+  return {
+    goodsId,
+    goodsName: text(source.goods_name, source.goodsName, skus[0]?.goodsName),
+    goodsType: text(source.goods_type, source.goodsType),
+    brandId: text(source.brand_id, source.brandId),
+    storeId: text(source.store_id, source.storeId),
+    storeName: text(source.store_name, source.storeName),
+    galleryImages: safeImageList(source.gallery_images ?? source.galleryImages, 20),
+    detailImages: safeImageList(source.detail_images ?? source.detailImages, 40),
+    freeShipping,
+    shippingScope,
+    skus,
+  }
+}
 
 const CACHE_TTL_MS = 5 * 60 * 1000
 
@@ -296,10 +442,13 @@ function normalizeDetail(value, skuId) {
     source.goodsId,
     skus[0] && skus[0].spuId,
   )
-  const rawSamples = Array.isArray(data.price_samples)
-    ? data.price_samples
-    : (priceAdvantage && Array.isArray(priceAdvantage.samples) ? priceAdvantage.samples : [])
-  const priceSamples = normalizePriceSamples(rawSamples)
+  const numericPrice = numberValue(data.price ?? source.price)
+  const priceSamples = Array.isArray(data.price_samples)
+    ? normalizePriceSamples(data.price_samples, {
+        currentPrice: numericPrice,
+        disclaimer: priceAdvantage && typeof priceAdvantage.disclaimer === 'string' ? priceAdvantage.disclaimer : undefined,
+      })
+    : normalizePriceAdvantageSamples(priceAdvantage, numericPrice)
   const trust = normalizeTrust(data.trust || source.trust)
   const brandProfile = normalizeBrandProfile(data.brand_profile || data.brandProfile || (object(data.brand) ? data.brand : null))
   const regulatoryEvidence = normalizeRegulatoryEvidence(data.regulatory_evidence || source.regulatory_evidence)
@@ -333,21 +482,42 @@ function normalizeDetail(value, skuId) {
  * Product/SKU read operations.
  *
  * `sku-list` calls the public search tool once per product and caches the answer; opening the
- * spec picker repeatedly must not create a search session every click. `sku-detail` is called
- * only for the SKU the user selected.
+ * spec picker repeatedly must not create a search session every click. `spu-detail` calls
+ * `get_spu_detail` with a 5-minute TTL cache (or an optional `spuDetailMock` before upstream
+ * deployment). `sku-detail` is called only for the SKU the user selected.
  */
-export function createSkuOps({ gateway, metrics, now = () => Date.now(), timeoutMs = 12_000 }) {
+export function createSkuOps({
+  gateway,
+  metrics,
+  now = () => Date.now(),
+  timeoutMs = 12_000,
+  spuDetailMock = null,
+}) {
   const cache = new Map()
+  const spuCache = new Map()
 
   function record(op, startedAt, result) {
     recordSample({ metrics, now, op, startedAt, result })
+  }
+
+  async function spuDetail(goodsId) {
+    const cached = spuCache.get(goodsId)
+    if (cached && cached.expiresAt > now()) return cached.value
+    const raw = typeof spuDetailMock === 'function'
+      ? await spuDetailMock({ goods_id: goodsId })
+      : await gateway.callTool('get_spu_detail', { goods_id: goodsId }, { anonymous: true, timeoutMs })
+    const value = normalizeSpuDetail(raw)
+    if (value) spuCache.set(goodsId, { expiresAt: now() + CACHE_TTL_MS, value })
+    return value
   }
 
   async function search(input, token = null) {
     const key = text(input.goodsId, input.productId, input.skuId) || text(input.title)
     const cached = cache.get(key)
     if (cached && cached.expiresAt > now()) return cached.value
-    const options = token ? { accessToken: token, timeoutMs } : { anonymous: true, timeoutMs }
+    const options = token
+      ? { accessToken: token, timeoutMs, skipFunnel: true, internalLookup: true }
+      : { anonymous: true, timeoutMs, skipFunnel: true, internalLookup: true }
     const result = await gateway.callTool('start_product_search', {
       query: input.title || input.goodsId || input.skuId,
       limit: 20,
@@ -366,25 +536,29 @@ export function createSkuOps({ gateway, metrics, now = () => Date.now(), timeout
     const customerServiceUrl = customerServiceUrlFrom(result)
     if (customerServiceUrl) value.customerServiceUrl = customerServiceUrl
     const targetGoodsId = requestedGoodsId || value.goodsId || ''
-    // Best-effort P3 trust, regulatory evidence & local verified review enrichment;
+    // Best-effort P3 trust, brand knowledge, regulatory evidence & verified review enrichment;
     // silently ignored when the gateway does not expose these tools so product details never fail.
     if (targetGoodsId || value.title) {
       const enrichTimeout = Math.min(timeoutMs, 3_500)
-      const reviewTimeout = Math.min(timeoutMs, 2_500)
-      const [trustRaw, evidenceRaw, feedbackRaw] = await Promise.all([
+      const reviewTimeout = Math.min(timeoutMs, 3_500)
+      const feedbackName = plainTitle(value.title, value.specs)
+      const [trustRaw, evidenceRaw, brandRaw, feedbackRaw] = await Promise.all([
         !targetGoodsId || value.trust
           ? Promise.resolve(null)
-          : gateway.callTool('get_product_trust', { goodsId: targetGoodsId }, { anonymous: true, timeoutMs: enrichTimeout }).catch(() => null),
+          : gateway.callTool('get_product_trust', { goods_id: targetGoodsId }, { anonymous: true, timeoutMs: enrichTimeout }).catch(() => null),
         !targetGoodsId || (value.regulatoryEvidence && value.regulatoryEvidence.length)
           ? Promise.resolve(null)
-          : gateway.callTool('get_product_evidence', { goodsId: targetGoodsId }, { anonymous: true, timeoutMs: enrichTimeout }).catch(() => null),
-        value.reviews || !value.title
+          : gateway.callTool('get_product_evidence', { goods_id: targetGoodsId }, { anonymous: true, timeoutMs: enrichTimeout }).catch(() => null),
+        !targetGoodsId || value.brandProfile
+          ? Promise.resolve(null)
+          : gateway.callTool('get_brand_knowledge', { goods_id: targetGoodsId }, { anonymous: true, timeoutMs: enrichTimeout }).catch(() => null),
+        value.reviews || !feedbackName
           ? Promise.resolve(null)
           : gateway.callTool('product_feedback_get', {
-              goodsName: value.title,
+              goodsName: feedbackName,
               type: 'tester_review',
               pageNumber: 1,
-              pageSize: 5,
+              pageSize: 20,
             }, { anonymous: true, timeoutMs: reviewTimeout }).catch(() => null),
       ])
       if (trustRaw && !value.trust) {
@@ -392,36 +566,95 @@ export function createSkuOps({ gateway, metrics, now = () => Date.now(), timeout
         const normalizedTrust = normalizeTrust(trustObj)
         if (normalizedTrust) value.trust = normalizedTrust
       }
+      if (brandRaw && !value.brandProfile) {
+        const brandObj = object(brandRaw.brand_profile) || object(brandRaw.brandProfile) || object(brandRaw.brand) || object(brandRaw.data) || object(brandRaw)
+        const normalizedBrand = normalizeBrandProfile(brandObj)
+        if (normalizedBrand) value.brandProfile = normalizedBrand
+      }
       if (evidenceRaw && (!value.regulatoryEvidence || !value.regulatoryEvidence.length)) {
-        const rawList = Array.isArray(evidenceRaw.regulatory_evidence)
-          ? evidenceRaw.regulatory_evidence
-          : (Array.isArray(evidenceRaw.evidences)
-              ? evidenceRaw.evidences
-              : (Array.isArray(evidenceRaw.items) ? evidenceRaw.items : []))
-        const normalizedEv = normalizeRegulatoryEvidence(rawList)
+        const normalizedEv = normalizeRegulatoryEvidence(evidenceRaw)
         if (normalizedEv.length) value.regulatoryEvidence = normalizedEv
       }
-      if (feedbackRaw && !value.reviews) {
+      const feedbackOk = Boolean(feedbackRaw)
+        && feedbackRaw.success !== false
+        && !(feedbackRaw.code !== undefined && Number(feedbackRaw.code) !== 200 && Number(feedbackRaw.code) !== 0)
+      if (feedbackOk && !value.reviews) {
         const page = object(feedbackRaw.result) || object(feedbackRaw.data) || object(feedbackRaw)
         const records = page && Array.isArray(page.records) ? page.records : []
+        const barePlain = bareName(feedbackName)
+        const allowedNames = new Set([value.title, feedbackName].map(bareName).filter(Boolean))
+        const knownSpecText = [
+          value.title,
+          ...Object.values(object(value.specs) || {}),
+          ...(Array.isArray(value.skus) ? value.skus.flatMap((sku) => [sku?.title, ...Object.values(object(sku?.specs) || {})]) : []),
+          ...(Array.isArray(value.params)
+            ? value.params
+                .filter((param) => param && /净含量|规格/.test(text(param.name)))
+                .flatMap((param) => (Array.isArray(param.values) ? param.values : [param.value]))
+            : []),
+        ].map(metricUnit).filter(Boolean).join(' ')
+        const knownHasAmount = FEEDBACK_AMOUNT_RE.test(knownSpecText)
         const buyerRows = []
         const testerRows = []
         for (const row of records) {
           const item = object(row)
           if (!item) continue
-          const content = text(item.content)
-          if (!content || /^(?:系统默认好评|默认好评|此用户没有填写评价|该用户没有填写评价|用户未填写评价)[。！!.、\s]*$/u.test(content)) {
-            continue
+          const rowGoodsName = text(item.goodsName, item.goods_name)
+          if (rowGoodsName && allowedNames.size) {
+            const bareRow = bareName(rowGoodsName)
+            const bareRowPlain = bareName(plainTitle(rowGoodsName, {}))
+            const matchesName = allowedNames.has(bareRow)
+              || (barePlain && bareRowPlain === barePlain)
+            if (!matchesName) continue
           }
+          const content = text(item.content)
+          if (!content || SYSTEM_DEFAULT_REVIEW_RE.test(content)) continue
           const rawType = text(item.sourceType, item.source_type).toUpperCase()
+          const day = text(item.publishedAt, item.published_at).slice(0, 10)
+          const spec = /^https?:|^data:/i.test(text(item.skuSpec, item.sku_spec)) ? '' : text(item.skuSpec, item.sku_spec)
+          const ratingRaw = text(item.rating).toUpperCase()
           if (rawType === 'PLATFORM_BUYER_REVIEW' || rawType === 'BUYER_REVIEW') {
-            buyerRows.push({ ...item, source_type: 'BUYER_REVIEW' })
+            buyerRows.push({
+              ...item,
+              source_type: 'BUYER_REVIEW',
+              day,
+              spec,
+              good: ratingRaw === 'GOOD' || item.rating === '好评',
+              edited: item.contentNature === 'EDITED',
+            })
           } else if (rawType === 'TESTER_FEEDBACK' || rawType === 'TESTER_REVIEW') {
-            testerRows.push({ ...item, source_type: 'TESTER_FEEDBACK' })
+            const rowSize = specAmount(spec)
+            if (rowSize && knownHasAmount && !knownSpecText.includes(rowSize)) continue
+            testerRows.push({
+              ...item,
+              source_type: 'TESTER_FEEDBACK',
+              day,
+              spec,
+              edited: item.contentNature === 'EDITED',
+            })
           }
         }
-        const ordered = [...buyerRows, ...testerRows].slice(0, 3)
-        if (ordered.length) {
+        buyerRows.sort((a, b) => b.day.localeCompare(a.day))
+        testerRows.sort((a, b) => b.day.localeCompare(a.day))
+        const triedShown = testerRows.slice(0, 3)
+        if (testerRows.length > 3 && !triedShown.some((row) => uneasy(row.content))) {
+          const discomfort = testerRows.find((row) => uneasy(row.content))
+          if (discomfort) triedShown[2] = discomfort
+        }
+        const tidyVoice = (row) => ({
+          words: text(row.content),
+          spec: row.spec,
+          day: row.day,
+          edited: row.edited === true,
+        })
+        value.voices = {
+          tried: triedShown.map(tidyVoice),
+          bought: buyerRows.slice(0, 5).map(tidyVoice),
+          boughtTotal: buyerRows.length,
+          liked: buyerRows.length > 0 ? buyerRows.filter((row) => row.good).length : null,
+        }
+        if (buyerRows.length || triedShown.length) {
+          const ordered = [...buyerRows, ...triedShown].slice(0, 3)
           const normalizedReviews = normalizeDetailReviews({
             buyer_count: buyerRows.length,
             items: ordered,
@@ -439,6 +672,27 @@ export function createSkuOps({ gateway, metrics, now = () => Date.now(), timeout
     try {
       if (!isSkuOp(op)) {
         const result = { kind: 'error', text: `未知操作「${op}」` }
+        record(op, startedAt, result)
+        return result
+      }
+      if (op === 'spu-detail') {
+        const goodsId = identifier(args.goods) || identifier(args.goodsId) || identifier(args.goods_id)
+        if (!goodsId) {
+          const result = { kind: 'error', text: '缺少商品编号（--goods）' }
+          record(op, startedAt, result)
+          return result
+        }
+        const spu = await spuDetail(goodsId)
+        const result = {
+          kind: 'success',
+          text: encodeMachineBlock('已加载商品 SPU 详情', {
+            kind: 'spu-detail',
+            goodsId,
+            spu,
+            warning: !spu || !spu.skus.length,
+            at,
+          }),
+        }
         record(op, startedAt, result)
         return result
       }

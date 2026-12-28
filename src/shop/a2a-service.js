@@ -1,4 +1,6 @@
+import { normalizeCustomerServiceUrl, rewriteToActiveMallOrigin } from '../env-origin.js'
 import { encodeMachineBlock } from './machine.js'
+import { customerServiceCacheKeys } from './service-cache.js'
 import { timing } from './timing.js'
 
 /**
@@ -51,7 +53,7 @@ function payloadOf(result) {
   const answer = text(result && result.answer)
   const authorization = result && result.authorization && typeof result.authorization === 'object'
     ? {
-        url: text(result.authorization.url),
+        url: rewriteToActiveMallOrigin(text(result.authorization.url)),
         expiresAt: Number.isFinite(result.authorization.expiresAt) ? result.authorization.expiresAt : 0,
       }
     : null
@@ -61,8 +63,19 @@ function payloadOf(result) {
     ? result.customerService
     : null
   const documentUrl = document && typeof document.url === 'string' ? text(document.url) : ''
-  const url = documentUrl || customerServiceUrl(answer)
-  const channel = document && typeof document.channel === 'string' ? document.channel : ''
+  const url = normalizeCustomerServiceUrl(documentUrl || customerServiceUrl(answer))
+  const rawChannel = document && typeof document.channel === 'string' ? document.channel : ''
+  const isMobileUrl = (() => {
+    if (!url) return false
+    try {
+      const parsed = new URL(url)
+      return /^(pre-|dev-)?m\.filtalgo\.com$/i.test(parsed.hostname)
+        && parsed.pathname === '/pages/im/index'
+    } catch {
+      return false
+    }
+  })()
+  const channel = isMobileUrl ? 'mobile_h5' : rawChannel
   const storeName = document && typeof document.storeName === 'string' ? document.storeName : ''
   return { answer, authorization, url, channel, storeName }
 }
@@ -98,24 +111,14 @@ function blockFor(result, scene, at) {
  * without an identity returns no keys (never a wildcard).
  */
 function cacheKeysOf(input) {
-  const scene = text(input.scene) || 'general'
-  const orderSn = text(input.orderSn)
-  const afterSaleSn = text(input.afterSaleSn)
-  const goodsId = text(input.goodsId)
-  const skuId = text(input.skuId)
-  const storeId = text(input.storeId)
-  if (scene === 'order') return orderSn ? [`order|${orderSn}`] : []
-  if (scene === 'after_sale') {
-    const id = afterSaleSn || orderSn
-    return id ? [`after_sale|${id}`] : []
-  }
-  if (scene === 'product') {
-    const keys = []
-    if (goodsId) keys.push(`product|${goodsId}`)
-    if (skuId && skuId !== goodsId) keys.push(`product|${skuId}`)
-    return keys
-  }
-  return storeId ? [`general|${storeId}`] : []
+  return customerServiceCacheKeys({
+    scene: text(input && input.scene) || 'general',
+    orderSn: text(input && input.orderSn),
+    afterSaleSn: text(input && input.afterSaleSn),
+    goodsId: text(input && input.goodsId),
+    skuId: text(input && input.skuId),
+    storeId: text(input && input.storeId),
+  })
 }
 
 /** The A2A service polls faster than discovery: the agent answers a link lookup quickly. */
@@ -144,30 +147,56 @@ export function createA2AServiceOps({ client, cache = null, now = () => Date.now
     const at = startedAt
     try {
       if (op === 'customer-service-a2a-open') {
-        // A pending device authorization owns this conversation's Control session; report the
-        // live link instead of submitting a request Control would reject as "resume required".
+        const input = inputOf(args)
+        const scene = text(input.scene) || 'general'
+        const cacheKeys = cacheKeysOf(input)
+        // A pending device authorization owns this conversation's Control session; settle it
+        // first so an already-approved browser grant transitions directly to customer service
+        // instead of re-opening the same "authorization confirmed" URL forever.
         const pending = typeof client.serviceAuthorizationState === 'function'
           ? await client.serviceAuthorizationState(conversation).catch(() => null)
           : null
         if (pending && pending.pending) {
-          return {
-            kind: 'success',
-            text: blockFor({
-              status: 'waiting',
-              answer: '服务授权还没有完成，请先在账号页完成授权后再获取客服入口。',
-              authorization: { url: pending.pending.url, expiresAt: pending.pending.expiresAt },
-            }, text(inputOf(args).scene) || 'general', at),
+          const settled = typeof client.completeAuthorization === 'function'
+            ? await client.completeAuthorization(conversation, { timeoutMs: 6_000, maxPolls: 1 }).catch(() => null)
+            : null
+          if (settled && settled.status === 'authorized') {
+            const settledPayload = settled.result ? payloadOf(settled.result) : null
+            if (settledPayload && settledPayload.url) {
+              if (cache && !settledPayload.authorization) {
+                for (const cacheKey of cacheKeys) {
+                  await cache.put(cacheKey, {
+                    url: settledPayload.url,
+                    channel: settledPayload.channel,
+                    storeName: settledPayload.storeName,
+                  }).catch(() => null)
+                }
+              }
+              return { kind: 'success', text: blockFor(settled.result, scene, at) }
+            }
+            // Grant is now active without a replayed CS result; fall through to requestService.
+          } else if (settled && (settled.status === 'expired' || settled.status === 'failed' || settled.status === 'none')) {
+            // Pending challenge is no longer valid; fall through to start a fresh lookup/grant.
+          } else {
+            return {
+              kind: 'success',
+              text: blockFor({
+                status: 'waiting',
+                answer: '服务授权还没有完成，请先在账号页完成授权后再获取客服入口。',
+                authorization: {
+                  url: (settled && settled.url) || pending.pending.url,
+                  expiresAt: (settled && settled.expiresAt) || pending.pending.expiresAt,
+                },
+              }, scene, at),
+            }
           }
         }
-        const input = inputOf(args)
-        const scene = text(input.scene) || 'general'
         const title = text(input.title)
         const orderSn = text(input.orderSn)
         const goodsId = text(input.goodsId)
         const skuId = text(input.skuId)
         const afterSaleSn = text(input.afterSaleSn)
         // A previously resolved entry is a pure cache hit: no hosted-agent round trip at all.
-        const cacheKeys = cacheKeysOf(input)
         if (cache) {
           for (const cacheKey of cacheKeys) {
             const cached = await cache.get(cacheKey).catch(() => null)
@@ -215,6 +244,28 @@ export function createA2AServiceOps({ client, cache = null, now = () => Date.now
       // Complete the hosted-agent delegation, then return the resumed result if it exists.
       const result = await client.completeAuthorization(conversation)
       if (result && result.status === 'authorized' && result.result) {
+        const settledPayload = payloadOf(result.result)
+        if (cache && settledPayload.url && !settledPayload.authorization) {
+          const input = inputOf(args)
+          const doc = result.result.customerService && typeof result.result.customerService === 'object'
+            ? result.result.customerService
+            : {}
+          const authCacheKeys = customerServiceCacheKeys({
+            scene: text(doc.scene) || text(input.scene) || 'general',
+            orderSn: text(doc.orderSn) || text(input.orderSn),
+            afterSaleSn: text(doc.afterSaleSn) || text(input.afterSaleSn),
+            goodsId: text(doc.goodsId) || text(input.goodsId),
+            skuId: text(doc.skuId) || text(input.skuId),
+            storeId: text(doc.storeId) || text(input.storeId),
+          })
+          for (const cacheKey of authCacheKeys) {
+            await cache.put(cacheKey, {
+              url: settledPayload.url,
+              channel: settledPayload.channel,
+              storeName: settledPayload.storeName,
+            }).catch(() => null)
+          }
+        }
         return { kind: 'success', text: blockFor(result.result, 'customer-service', at) }
       }
       return {

@@ -11,6 +11,7 @@ export function parseShopInput(rawInput) {
   const tokens = text.split(/\s+/)
   const op = (tokens.shift() || '').toLowerCase()
   const args = {}
+  const explicitKeys = new Set()
   const positionals = []
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]
@@ -20,6 +21,7 @@ export function parseShopInput(rawInput) {
     }
     const key = token.slice(2)
     if (!key) continue
+    explicitKeys.add(key)
     const next = tokens[index + 1]
     if (next === undefined || next.startsWith('--')) {
       args[key] = true
@@ -27,6 +29,13 @@ export function parseShopInput(rawInput) {
     }
     args[key] = next
     index += 1
+  }
+  for (const key of [...explicitKeys]) {
+    if (!key.includes('-')) continue
+    const camel = key.replace(/-([a-zA-Z0-9])/g, (_, ch) => ch.toUpperCase())
+    if (camel !== key && !explicitKeys.has(camel)) {
+      args[camel] = args[key]
+    }
   }
   return { op, args, positionals }
 }

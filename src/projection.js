@@ -78,7 +78,14 @@ function emptyTurn(turn) {
     detailCard: null,
     compareCard: null,
     analysisCard: null,
+    analysisBrief: null,
     ordersCard: null,
+    presentation: null,
+    recommendationsPresentation: null,
+    analysisPresentation: null,
+    candidates: [],
+    goodsFound: [],
+    goodsDetails: {},
     mode: null,
     /** The direct human prompt of this turn, when it reached the projection. */
     prompt: '',
@@ -386,7 +393,7 @@ function productIdentityScore(product) {
 export function createShopCardsProjection({ commandsEnabled = true } = {}) {
   return {
     key: 'shopCards',
-    stateVersion: 10,
+    stateVersion: 11,
     stateSchema: { parse: (value) => value },
     init: () => ({ currentTurn: 0, turns: {}, commerce: emptyCommerce(commandsEnabled) }),
     apply(state, event) {
@@ -470,6 +477,81 @@ export function createShopCardsProjection({ commandsEnabled = true } = {}) {
           error: envelope.error || null,
         }
         next = { ...next, turns: { ...next.turns, [turn]: cards } }
+      }
+
+      // Structured v2 presentation meta (`shop_search` / `shop_inspect` / `shop_publish_*`).
+      const meta = object(data.meta)
+      if (meta && turn) {
+        const prevTurn = next.turns[turn] || emptyTurn(turn)
+        let updated = prevTurn
+        let changed = false
+        if (Array.isArray(meta.goodsFound) && meta.goodsFound.length) {
+          const existing = Array.isArray(updated.goodsFound) ? updated.goodsFound : []
+          const seen = new Set(existing.map((item) => item && item.skuId).filter(Boolean))
+          const merged = [...existing]
+          for (const item of meta.goodsFound) {
+            if (!item || typeof item !== 'object' || !item.skuId || seen.has(item.skuId)) continue
+            seen.add(item.skuId)
+            merged.push(item)
+          }
+          updated = { ...updated, goodsFound: merged.slice(0, 45) }
+          changed = true
+        }
+        if (Array.isArray(meta.goodsDetails) && meta.goodsDetails.length) {
+          const detailsMap = { ...(object(updated.goodsDetails) || {}) }
+          for (const item of meta.goodsDetails) {
+            if (item && typeof item === 'object' && item.skuId) {
+              detailsMap[String(item.skuId)] = item
+            }
+          }
+          updated = { ...updated, goodsDetails: detailsMap }
+          changed = true
+        }
+        const shopPres = object(meta.shopPresentation)
+        if (shopPres) {
+          if (shopPres.kind === 'recommendations') {
+            const incomingProducts = Array.isArray(shopPres.products) ? shopPres.products : []
+            updated = {
+              ...updated,
+              status: 'completed',
+              presentation: shopPres,
+              recommendationsPresentation: shopPres,
+              mode: 'recommend',
+              products: incomingProducts.length
+                ? mergeTurnProducts(updated.products, incomingProducts)
+                : updated.products,
+            }
+          } else if (shopPres.kind === 'analysis') {
+            updated = {
+              ...updated,
+              status: 'completed',
+              analysisPresentation: shopPres,
+              presentation: updated.recommendationsPresentation || shopPres,
+              mode: updated.recommendationsPresentation ? (updated.mode || 'recommend') : 'analysis',
+              ...(object(shopPres.analysisCard) ? { analysisCard: shopPres.analysisCard } : {}),
+              ...(object(shopPres.brief) ? { analysisBrief: shopPres.brief } : {}),
+              ...(Array.isArray(shopPres.candidates) ? { candidates: shopPres.candidates } : {}),
+            }
+          } else if (shopPres.kind === 'compare' && object(shopPres.compareCard)) {
+            updated = {
+              ...updated,
+              status: 'completed',
+              presentation: shopPres,
+              mode: 'compare',
+              compareCard: shopPres.compareCard,
+            }
+          } else {
+            updated = {
+              ...updated,
+              status: 'completed',
+              presentation: shopPres,
+            }
+          }
+          changed = true
+        }
+        if (changed) {
+          next = { ...next, turns: { ...next.turns, [turn]: updated } }
+        }
       }
 
       // CLI commerce machine blocks: fold state and remember this turn's action card.
